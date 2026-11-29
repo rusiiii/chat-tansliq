@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+def buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+
+android {
+    namespace 'az.rusiiii.smm'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'az.rusiiii.smm'
+        minSdk 26
+        targetSdk 34
+        versionCode buildNumber
+        versionName "1.0." + buildNumber
+    }
+
+    // Sabit açar: yeni versiya köhnənin üstünə quraşdırılır, məlumatlar itmir.
+    signingConfigs {
+        fixed {
+            storeFile file('smm.keystore')
+            storePassword 'smmkomekcisi'
+            keyAlias 'smm'
+            keyPassword 'smmkomekcisi'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.fixed
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
