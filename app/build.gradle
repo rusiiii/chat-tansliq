@@ -1,0 +1,56 @@
+plugins {
+    id 'com.android.application'
+}
+
+def buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+
+android {
+    namespace 'az.rusiiii.endir'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'az.rusiiii.endir'
+        minSdk 26
+        targetSdk 34
+        versionCode buildNumber
+        versionName "1.0." + buildNumber
+        ndk {
+            // Müasir telefonların hamısı (64 və 32 bit ARM)
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
+    }
+
+    // Sabit açar: yeni versiya köhnənin üstünə quraşdırılır.
+    signingConfigs {
+        fixed {
+            storeFile file('endir.keystore')
+            storePassword 'endirapp'
+            keyAlias 'endir'
+            keyPassword 'endirapp'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.fixed
+        }
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging true
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    def ytdl = "0.18.1"
+    implementation "io.github.junkfood02.youtubedl-android:library:$ytdl"
+    implementation "io.github.junkfood02.youtubedl-android:ffmpeg:$ytdl"
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:1.9.24"
+}

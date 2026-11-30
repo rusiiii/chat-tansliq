@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <Button android:id="@+id/fmt_best" style="@style/FormatButton"
+        android:text="🎬  Video — ən yaxşı keyfiyyət" />
+    <Button android:id="@+id/fmt_720" style="@style/FormatButton"
+        android:text="📺  Video — 720p" />
+    <Button android:id="@+id/fmt_480" style="@style/FormatButton"
+        android:text="📉  Video — 480p (az yer tutur)" />
+    <Button android:id="@+id/fmt_mp3" style="@style/FormatButton"
+        android:text="🎵  Yalnız səs — MP3" />
+    <Button android:id="@+id/fmt_photo" style="@style/FormatButton"
+        android:text="🖼  Şəkil (foto post / pin)" />
+</LinearLayout>
