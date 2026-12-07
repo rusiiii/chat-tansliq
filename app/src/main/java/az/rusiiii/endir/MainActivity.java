@@ -39,6 +39,12 @@ public class MainActivity extends Activity {
         igButton = findViewById(R.id.ig_login);
         updateButton = findViewById(R.id.update);
 
+        findViewById(R.id.open_smm).setOnClickListener(v -> {
+            startActivity(new Intent(this, SmmActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            finish();
+        });
+
         findViewById(R.id.paste).setOnClickListener(v -> {
             String clip = clipboardLink();
             if (clip != null) urlField.setText(clip);

@@ -27,6 +27,13 @@
             android:textColor="@color/muted"
             android:textSize="14sp" />
 
+        <Button
+            android:id="@+id/open_smm"
+            style="@style/FormatButton"
+            android:layout_marginBottom="12dp"
+            android:gravity="center"
+            android:text="← SMM Köməkçi" />
+
         <!-- Necə istifadə etmək -->
         <LinearLayout
             android:layout_width="match_parent"
