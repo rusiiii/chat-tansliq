@@ -65,7 +65,7 @@ class MainActivity : Activity() {
 
         banner.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
 
-        findViewById<Button>(R.id.btnStart).setOnClickListener { onStart() }
+        findViewById<Button>(R.id.btnStart).setOnClickListener { startPressed() }
         findViewById<Button>(R.id.btnStop).setOnClickListener { service()?.stopAll() ?: toast("Xidmət işləmir") }
         findViewById<Button>(R.id.btnPause).setOnClickListener { service()?.pause() ?: toast("Xidmət işləmir") }
         findViewById<Button>(R.id.btnResume).setOnClickListener { service()?.resume() ?: toast("Xidmət işləmir") }
@@ -95,7 +95,7 @@ class MainActivity : Activity() {
             enabled.contains("$packageName/.FollowService")
     }
 
-    private fun onStart() {
+    private fun startPressed() {
         if (!accessibilityOn()) {
             toast("Əvvəlcə Giriş xidmətini aktiv edin")
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
