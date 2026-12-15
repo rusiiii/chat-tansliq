@@ -192,6 +192,17 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data
         if (resultCode != RESULT_OK || uri == null) return
+        if (requestCode == 3) {
+            try {
+                val f = java.io.File(filesDir, "dump.txt")
+                val txt = if (f.exists()) f.readText() else "Diaqnostika faylı hələ yaranmayıb."
+                contentResolver.openOutputStream(uri)?.use { it.write(txt.toByteArray(Charsets.UTF_8)) }
+                toast("Diaqnostika faylı saxlanıldı")
+            } catch (e: Exception) {
+                toast("Fayl yazılmadı: ${e.message}")
+            }
+            return
+        }
         if (requestCode == 1) {
             Thread {
                 try {
@@ -228,11 +239,21 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun exportDump() {
+        val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "text/plain"
+        i.putExtra(Intent.EXTRA_TITLE, "diaqnostika.txt")
+        startActivityForResult(i, 3)
+    }
+
     private fun clearMenu() {
         AlertDialog.Builder(this)
             .setTitle("Təmizlə")
-            .setItems(arrayOf("Uğursuzları təkrar sına", "Bütün siyahını sil")) { _, which ->
-                if (which == 0) {
+            .setItems(arrayOf("Uğursuzları təkrar sına", "Bütün siyahını sil", "Diaqnostika faylı")) { _, which ->
+                if (which == 2) {
+                    exportDump()
+                } else if (which == 0) {
                     toast("${Store.retryFailed()} profil yenidən növbəyə qoyuldu")
                 } else {
                     AlertDialog.Builder(this)

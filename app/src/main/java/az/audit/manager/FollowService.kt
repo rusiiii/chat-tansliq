@@ -162,7 +162,9 @@ class FollowService : AccessibilityService() {
     private fun afterOpen(tries: Int) {
         if (Store.state != "running") return
         val root = rootInActiveWindow
-        if (root != null && hasExact(root, likesTitle)) { collect(0, 0); return }
+        if (root != null && (hasExact(root, likesTitle) || likerRows(root).isNotEmpty())) {
+            collect(0, 0); return
+        }
         if (tries < 3) schedule(2000) { afterOpen(tries + 1) }
         else finish("Bəyənənlər siyahısı açılmadı")
     }
@@ -173,24 +175,34 @@ class FollowService : AccessibilityService() {
         val root = rootInActiveWindow ?: run { beginProcessing(); return }
         if (containsAny(root, BLOCK)) { safetyStop(); return }
 
+        val rows = likerRows(root)
+        val btns = countNodes(root, FOLLOW + FOLLOWING)
+        if (scrolls == 0) dumpTree(root)
         var fresh = 0
-        for (n in likerRows(root)) if (q.add(n)) fresh++
+        for (n in rows) if (q.add(n)) fresh++
         Store.addAll(q.toList())
         val pending = Store.profiles.count { it.status == Store.PENDING && it.name in q }
         val target = if (Store.limitCount > 0) Store.limitCount * 3 / 2 + 5 else 500
-        Store.statusText = "Bəyənənlər toplanır: $pending"
+        Store.statusText = "Toplanır: $pending (düymə: $btns, ad: ${rows.size}, sürüşmə: $scrolls)"
         Store.version++
 
         val stall = if (fresh == 0) noNew + 1 else 0
-        if (pending >= target || stall >= 3 || scrolls >= 80) { beginProcessing(); return }
-        scrollOnce(root)
-        schedule(2500) { collect(scrolls + 1, stall) }
+        if (pending >= target || stall >= 3 || scrolls >= 80) {
+            if (pending == 0) dumpTree(root)
+            beginProcessing()
+            return
+        }
+        swipeUp()
+        schedule(3000) { collect(scrolls + 1, stall) }
     }
 
     private fun beginProcessing() {
         val q = queue ?: return
         val pending = Store.profiles.count { it.status == Store.PENDING && it.name in q }
-        if (pending == 0) { finish("Yeni profil tapılmadı"); return }
+        if (pending == 0) {
+            finish("Siyahıdan ad oxunmadı. Diaqnostika faylı yazıldı (Təmizlə → Diaqnostika faylı)")
+            return
+        }
         Store.statusText = "$pending profil toplandı, follow başlayır"
         Store.version++
         schedule(3000) { next() }
@@ -204,7 +216,7 @@ class FollowService : AccessibilityService() {
             val n = stack.removeLast()
             val t = norm(n.text)
             val d = norm(n.contentDescription)
-            if ((t in FOLLOW || d in FOLLOW) && (n.className?.toString() ?: "").contains("Button")) {
+            if (t in FOLLOW || d in FOLLOW) {
                 var anc = n.parent
                 var depth = 0
                 while (anc != null && depth < 4) {
@@ -262,6 +274,56 @@ class FollowService : AccessibilityService() {
             }
         }
         return null
+    }
+
+    private fun countNodes(root: AccessibilityNodeInfo, words: Set<String>): Int {
+        var c = 0
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.add(root)
+        while (stack.isNotEmpty()) {
+            val n = stack.removeLast()
+            if (norm(n.text) in words || norm(n.contentDescription) in words) c++
+            for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
+        }
+        return c
+    }
+
+    /** Barmaqla yuxarı sürüşdürmə jesti (siyahını aşağı hərəkət etdirir). */
+    private fun swipeUp() {
+        val dm = resources.displayMetrics
+        val x = dm.widthPixels / 2f
+        val path = android.graphics.Path()
+        path.moveTo(x, dm.heightPixels * 0.78f)
+        path.lineTo(x, dm.heightPixels * 0.30f)
+        val g = android.accessibilityservice.GestureDescription.Builder()
+            .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 450))
+            .build()
+        dispatchGesture(g, null, null)
+    }
+
+    /** Ekranın element ağacını fayla yazır (xəta axtarışı üçün). */
+    private fun dumpTree(root: AccessibilityNodeInfo) {
+        try {
+            val sb = StringBuilder()
+            var lines = 0
+            fun walk(n: AccessibilityNodeInfo, depth: Int) {
+                if (lines >= 700) return
+                lines++
+                val cn = (n.className?.toString() ?: "").substringAfterLast('.')
+                val t = n.text?.toString()?.take(40)?.replace("\n", " ") ?: ""
+                val d = n.contentDescription?.toString()?.take(40)?.replace("\n", " ") ?: ""
+                sb.append("  ".repeat(depth)).append(cn)
+                if (t.isNotEmpty()) sb.append(" t=\"").append(t).append('"')
+                if (d.isNotEmpty()) sb.append(" d=\"").append(d).append('"')
+                if (n.isClickable) sb.append(" [click]")
+                if (n.isScrollable) sb.append(" [scroll]")
+                sb.append('\n')
+                for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, depth + 1) }
+            }
+            walk(root, 0)
+            java.io.File(filesDir, "dump.txt").writeText(sb.toString())
+        } catch (e: Exception) {
+        }
     }
 
     private fun scrollOnce(root: AccessibilityNodeInfo) {
