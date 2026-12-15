@@ -69,6 +69,7 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnStop).setOnClickListener { service()?.stopAll() ?: toast("Xidmət işləmir") }
         findViewById<Button>(R.id.btnPause).setOnClickListener { service()?.pause() ?: toast("Xidmət işləmir") }
         findViewById<Button>(R.id.btnResume).setOnClickListener { service()?.resume() ?: toast("Xidmət işləmir") }
+        findViewById<Button>(R.id.btnPost).setOnClickListener { postPressed() }
         findViewById<Button>(R.id.btnImport).setOnClickListener { pickFile() }
         findViewById<Button>(R.id.btnSettings).setOnClickListener { showSettings() }
         findViewById<Button>(R.id.btnExport).setOnClickListener { exportFile() }
@@ -93,6 +94,20 @@ class MainActivity : Activity() {
         val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
         return enabled.contains("$packageName/${FollowService::class.java.name}") ||
             enabled.contains("$packageName/.FollowService")
+    }
+
+    private fun postPressed() {
+        if (!accessibilityOn()) {
+            toast("Əvvəlcə Giriş xidmətini aktiv edin")
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        val link = findViewById<EditText>(R.id.etPost).text.toString().trim()
+        if (link.isEmpty()) { toast("Əvvəlcə post linkini yapışdırın"); return }
+        val s = service()
+        if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
+        if (Store.state != "idle") { toast("Əvvəlcə STOP basın, sonra yenidən cəhd edin"); return }
+        if (!s.startFromPost(link)) toast("Link tanınmadı. Nümunə: instagram.com/p/XXXXXXX/")
     }
 
     private fun startPressed() {

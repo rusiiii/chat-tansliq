@@ -39,6 +39,7 @@ class FollowService : AccessibilityService() {
     private var sessionDone = 0
     private var batch = 0
     private var failStreak = 0
+    private var queue: HashSet<String>? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -59,6 +60,7 @@ class FollowService : AccessibilityService() {
     fun start() {
         if (Store.state == "running") return
         sessionDone = 0; batch = 0; failStreak = 0
+        queue = null
         Store.state = "running"
         val d = Store.startDelayMin
         if (d > 0) {
@@ -89,6 +91,7 @@ class FollowService : AccessibilityService() {
         h.removeCallbacksAndMessages(null)
         Store.state = "idle"
         Store.statusText = "Dayandırıldı"
+        queue = null
         Store.nextAt = 0
         Store.current = null
         Store.version++
@@ -98,9 +101,187 @@ class FollowService : AccessibilityService() {
         h.removeCallbacksAndMessages(null)
         Store.state = "idle"
         Store.statusText = msg
+        queue = null
         Store.nextAt = 0
         Store.current = null
         Store.version++
+    }
+
+    // ---------- post linki rejimi: bəyənənləri topla və follow et ----------
+    private val postRe = Regex("instagram\\.com/(?:[A-Za-z0-9_.]+/)?(p|reel|reels|tv)/([A-Za-z0-9_-]+)")
+    private val likesTitle = setOf("likes", "bəyənmələr", "bəyənənlər", "нравится", "beğenenler", "beğeniler")
+    private val likePhrases = listOf("liked by", " likes", "bəyən", " others", "digər", " beğen")
+    private val notNames = FOLLOW + FOLLOWING + setOf(
+        "likes", "bəyənmələr", "bəyənənlər", "suggested", "message", "mesaj", "remove", "verified"
+    )
+
+    fun startFromPost(link: String): Boolean {
+        if (Store.state != "idle") return false
+        val m = postRe.find(link.trim()) ?: return false
+        val kind = if (m.groupValues[1] == "reels") "reel" else m.groupValues[1]
+        val path = "$kind/${m.groupValues[2]}"
+        sessionDone = 0; batch = 0; failStreak = 0
+        queue = HashSet()
+        Store.state = "running"
+        Store.statusText = "Post açılır"
+        Store.version++
+        try {
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.instagram.com/$path/"))
+            i.setPackage("com.instagram.android")
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            startActivity(i)
+        } catch (e: ActivityNotFoundException) {
+            finish("Instagram tətbiqi quraşdırılmayıb")
+            return true
+        }
+        schedule(7000) { openLikers(0) }
+        return true
+    }
+
+    private fun openLikers(tries: Int) {
+        if (Store.state != "running") return
+        val root = rootInActiveWindow
+        if (root != null && containsAny(root, BLOCK)) { safetyStop(); return }
+        if (root != null) {
+            if (hasExact(root, likesTitle)) { collect(0, 0); return }
+            val n = findContaining(root, likePhrases)
+            if (n != null) {
+                clickNode(n)
+                schedule(3500) { afterOpen(0) }
+                return
+            }
+        }
+        if (tries < 4) {
+            if (tries >= 1 && root != null) scrollOnce(root)
+            schedule(2500) { openLikers(tries + 1) }
+        } else {
+            finish("Bəyənənlər siyahısı açılmadı: post səhifəsində bəyənmə sayı tapılmadı")
+        }
+    }
+
+    private fun afterOpen(tries: Int) {
+        if (Store.state != "running") return
+        val root = rootInActiveWindow
+        if (root != null && hasExact(root, likesTitle)) { collect(0, 0); return }
+        if (tries < 3) schedule(2000) { afterOpen(tries + 1) }
+        else finish("Bəyənənlər siyahısı açılmadı")
+    }
+
+    private fun collect(scrolls: Int, noNew: Int) {
+        if (Store.state != "running") return
+        val q = queue ?: return
+        val root = rootInActiveWindow ?: run { beginProcessing(); return }
+        if (containsAny(root, BLOCK)) { safetyStop(); return }
+
+        var fresh = 0
+        for (n in likerRows(root)) if (q.add(n)) fresh++
+        Store.addAll(q.toList())
+        val pending = Store.profiles.count { it.status == Store.PENDING && it.name in q }
+        val target = if (Store.limitCount > 0) Store.limitCount * 3 / 2 + 5 else 500
+        Store.statusText = "Bəyənənlər toplanır: $pending"
+        Store.version++
+
+        val stall = if (fresh == 0) noNew + 1 else 0
+        if (pending >= target || stall >= 3 || scrolls >= 80) { beginProcessing(); return }
+        scrollOnce(root)
+        schedule(2500) { collect(scrolls + 1, stall) }
+    }
+
+    private fun beginProcessing() {
+        val q = queue ?: return
+        val pending = Store.profiles.count { it.status == Store.PENDING && it.name in q }
+        if (pending == 0) { finish("Yeni profil tapılmadı"); return }
+        Store.statusText = "$pending profil toplandı, follow başlayır"
+        Store.version++
+        schedule(3000) { next() }
+    }
+
+    private fun likerRows(root: AccessibilityNodeInfo): List<String> {
+        val out = ArrayList<String>()
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.add(root)
+        while (stack.isNotEmpty()) {
+            val n = stack.removeLast()
+            val t = norm(n.text)
+            val d = norm(n.contentDescription)
+            if ((t in FOLLOW || d in FOLLOW) && (n.className?.toString() ?: "").contains("Button")) {
+                var anc = n.parent
+                var depth = 0
+                while (anc != null && depth < 4) {
+                    val u = firstName(anc, n)
+                    if (u != null) { out.add(u); break }
+                    anc = anc.parent
+                    depth++
+                }
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
+        }
+        return out
+    }
+
+    private fun firstName(n: AccessibilityNodeInfo, skip: AccessibilityNodeInfo): String? {
+        if (n == skip) return null
+        val t = norm(n.text)
+        if (t.isNotEmpty() && t !in notNames) {
+            val u = FileParser.normalize(t)
+            if (u != null && !u.all { it.isDigit() }) return u
+        }
+        for (i in 0 until n.childCount) {
+            val c = n.getChild(i) ?: continue
+            val r = firstName(c, skip)
+            if (r != null) return r
+        }
+        return null
+    }
+
+    private fun hasExact(root: AccessibilityNodeInfo, words: Set<String>): Boolean {
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.add(root)
+        while (stack.isNotEmpty()) {
+            val n = stack.removeLast()
+            if (norm(n.text) in words || norm(n.contentDescription) in words) return true
+            for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
+        }
+        return false
+    }
+
+    private fun findContaining(root: AccessibilityNodeInfo, phrases: List<String>): AccessibilityNodeInfo? {
+        val nodes = ArrayList<AccessibilityNodeInfo>()
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.add(root)
+        while (stack.isNotEmpty()) {
+            val n = stack.removeLast()
+            nodes.add(n)
+            for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
+        }
+        for (ph in phrases) {
+            for (n in nodes) {
+                val t = norm(n.text)
+                val d = norm(n.contentDescription)
+                if ((t.length in 1..60 && t.contains(ph)) || (d.length in 1..60 && d.contains(ph))) return n
+            }
+        }
+        return null
+    }
+
+    private fun scrollOnce(root: AccessibilityNodeInfo) {
+        var target: AccessibilityNodeInfo? = null
+        var any: AccessibilityNodeInfo? = null
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.add(root)
+        while (stack.isNotEmpty()) {
+            val n = stack.removeLast()
+            if (n.isScrollable) {
+                val cn = n.className?.toString() ?: ""
+                if (cn.contains("RecyclerView") || cn.contains("ListView") || cn.contains("ScrollView")) {
+                    if (target == null) target = n
+                } else if (any == null) {
+                    any = n
+                }
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
+        }
+        (target ?: any)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
     }
 
     private fun schedule(ms: Long, r: () -> Unit) {
@@ -121,7 +302,12 @@ class FollowService : AccessibilityService() {
         if (Store.dailyLimit > 0 && Store.dailyCount() >= Store.dailyLimit) {
             finish("Gündəlik limit doldu"); return
         }
-        val idx = Store.nextPending()
+        val q = queue
+        val idx = if (q != null) {
+            Store.profiles.indexOfFirst { it.status == Store.PENDING && it.name in q }
+        } else {
+            Store.nextPending()
+        }
         if (idx < 0) { finish("Siyahı bitdi"); return }
         open(Store.profiles[idx])
     }
