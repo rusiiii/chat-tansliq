@@ -147,6 +147,9 @@ object Store {
     var auto: Boolean
         get() = prefs?.getBoolean("auto", true) ?: true
         set(v) { prefs?.edit()?.putBoolean("auto", v)?.apply() }
+    var useSearch: Boolean
+        get() = prefs?.getBoolean("useSearch", true) ?: true
+        set(v) { prefs?.edit()?.putBoolean("useSearch", v)?.apply() }
     var last: String
         get() = prefs?.getString("last", "") ?: ""
         set(v) { prefs?.edit()?.putString("last", v)?.apply() }

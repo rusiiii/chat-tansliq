@@ -301,6 +301,12 @@ class MainActivity : Activity() {
         cb.setPadding(0, 24, 0, 24)
         ll.addView(cb)
 
+        val cb2 = CheckBox(this)
+        cb2.text = "Hər profili axtarış bölməsinə adı yazaraq aç"
+        cb2.isChecked = Store.useSearch
+        cb2.setPadding(0, 0, 0, 24)
+        ll.addView(cb2)
+
         val sv = ScrollView(this)
         sv.addView(ll)
 
@@ -320,6 +326,7 @@ class MainActivity : Activity() {
                 Store.breakMin = maxOf(1, n(fBm, 5))
                 Store.dailyLimit = maxOf(0, n(fDay, 100))
                 Store.auto = cb.isChecked
+                Store.useSearch = cb2.isChecked
                 toast("Parametrlər yadda saxlandı")
             }
             .setNegativeButton("Ləğv et", null)

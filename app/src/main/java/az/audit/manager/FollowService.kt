@@ -378,6 +378,20 @@ class FollowService : AccessibilityService() {
         Store.current = p.name
         Store.statusText = "İşlənir: @${p.name}"
         Store.version++
+        if (Store.useSearch) {
+            val li = packageManager.getLaunchIntentForPackage("com.instagram.android")
+            if (li == null) { finish("Instagram tətbiqi quraşdırılmayıb"); return }
+            li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(li)
+            schedule(4000) { searchStep(p, 0) }
+        } else {
+            deepLink(p)
+        }
+    }
+
+    /** Birbaşa profil linki ilə açır (axtarış alınmasa ehtiyat yol). */
+    private fun deepLink(p: Profile) {
+        if (Store.state != "running") return
         try {
             val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.instagram.com/_u/${p.name}"))
             i.setPackage("com.instagram.android")
@@ -387,6 +401,112 @@ class FollowService : AccessibilityService() {
             finish("Instagram tətbiqi quraşdırılmayıb"); return
         }
         schedule(6000) { attempt(p, 0) }
+    }
+
+    // ---------- axtarış vasitəsilə açma ----------
+    private val searchWords = listOf("search and explore", "search", "axtarış", "axtar")
+
+    private fun searchStep(p: Profile, tries: Int) {
+        if (Store.state != "running") return
+        val root = rootInActiveWindow
+        if (root != null && containsAny(root, BLOCK)) { safetyStop(); return }
+        val et = root?.let { findEditText(it) }
+        if (et != null) {
+            et.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            schedule(1200) { typeName(p, 0) }
+            return
+        }
+        if (tries < 4) {
+            val tab = root?.let { findContaining(it, searchWords) }
+            if (tab != null) clickNode(tab)
+            schedule(2500) { searchStep(p, tries + 1) }
+            return
+        }
+        deepLink(p)
+    }
+
+    private fun typeName(p: Profile, tries: Int) {
+        if (Store.state != "running") return
+        val root = rootInActiveWindow
+        val et = root?.let { findEditText(it) }
+        if (et == null) {
+            if (tries < 2) schedule(1500) { typeName(p, tries + 1) } else deepLink(p)
+            return
+        }
+        val args = android.os.Bundle()
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, p.name)
+        if (!et.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) { deepLink(p); return }
+        schedule(3500) { pickResult(p, 0) }
+    }
+
+    private fun pickResult(p: Profile, tries: Int) {
+        if (Store.state != "running") return
+        val root = rootInActiveWindow
+        if (root == null) { deepLink(p); return }
+        val node = findExactText(root, p.name)
+        if (node != null) {
+            clickNode(node)
+            schedule(4500) { attempt(p, 0) }
+            return
+        }
+        if (tries < 2) schedule(2000) { pickResult(p, tries + 1) } else deepLink(p)
+    }
+
+    private fun findEditText(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.add(root)
+        while (stack.isNotEmpty()) {
+            val n = stack.removeLast()
+            if ((n.className?.toString() ?: "").contains("EditText")) return n
+            for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
+        }
+        return null
+    }
+
+    private fun findExactText(root: AccessibilityNodeInfo, name: String): AccessibilityNodeInfo? {
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.add(root)
+        while (stack.isNotEmpty()) {
+            val n = stack.removeLast()
+            val isEdit = (n.className?.toString() ?: "").contains("EditText")
+            if (!isEdit && (norm(n.text) == name || norm(n.contentDescription) == name)) return n
+            for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
+        }
+        return null
+    }
+
+    /** Profilin əsas Follow/Following düyməsi: ən yuxarıdakı geniş düymə (təklif kartlarındakılar deyil). */
+    private fun mainButton(root: AccessibilityNodeInfo): Pair<AccessibilityNodeInfo, Boolean>? {
+        val minW = resources.displayMetrics.widthPixels * 0.30
+        var best: AccessibilityNodeInfo? = null
+        var bestTop = Int.MAX_VALUE
+        var bestFollowing = false
+        val r = android.graphics.Rect()
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.add(root)
+        while (stack.isNotEmpty()) {
+            val n = stack.removeLast()
+            val t = norm(n.text)
+            val d = norm(n.contentDescription)
+            val isF = t in FOLLOW || d in FOLLOW
+            val isG = t in FOLLOWING || d in FOLLOWING
+            if (isF || isG) {
+                var c: AccessibilityNodeInfo = n
+                var up = 0
+                while (!c.isClickable && up < 3) {
+                    c = c.parent ?: break
+                    up++
+                }
+                c.getBoundsInScreen(r)
+                if (r.width() >= minW && r.height() > 0 && r.top < bestTop) {
+                    best = c
+                    bestTop = r.top
+                    bestFollowing = isG
+                }
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
+        }
+        return best?.let { Pair(it, bestFollowing) }
     }
 
     private fun attempt(p: Profile, tries: Int) {
@@ -400,10 +520,11 @@ class FollowService : AccessibilityService() {
             else record(p, Store.FAIL, "Profil açılmadı və ya mövcud deyil")
             return
         }
-        if (findNode(root!!, FOLLOWING) != null) {
+        val main = mainButton(root!!)
+        if (main != null && main.second) {
             record(p, Store.SKIP, "Artıq izlənilir / sorğu göndərilib"); return
         }
-        val btn = findNode(root, FOLLOW)
+        val btn = main?.first
         if (btn == null) {
             if (tries < 3) schedule(2500) { attempt(p, tries + 1) }
             else record(p, Store.FAIL, "Follow düyməsi tapılmadı")
@@ -422,7 +543,7 @@ class FollowService : AccessibilityService() {
     private fun waitUser(p: Profile, n: Int) {
         if (Store.state != "running") return
         val root = rootInActiveWindow
-        if (root != null && findNode(root, FOLLOWING) != null) { record(p, Store.OK, ""); return }
+        if (root != null && mainButton(root)?.second == true) { record(p, Store.OK, ""); return }
         if (n < 30) schedule(2000) { waitUser(p, n + 1) }
         else record(p, Store.FAIL, "Təsdiq gözlənildi, Follow edilmədi")
     }
@@ -433,8 +554,8 @@ class FollowService : AccessibilityService() {
         if (root == null) { record(p, Store.FAIL, "Ekran oxunmadı"); return }
         if (containsAny(root, BLOCK)) { safetyStop(); return }
         when {
-            findNode(root, FOLLOWING) != null -> record(p, Store.OK, "")
-            findNode(root, FOLLOW) != null -> record(p, Store.FAIL, "Follow təsdiqlənmədi")
+            mainButton(root)?.second == true -> record(p, Store.OK, "")
+            mainButton(root) != null -> record(p, Store.FAIL, "Follow təsdiqlənmədi")
             else -> record(p, Store.FAIL, "Nəticə aydın deyil")
         }
     }
