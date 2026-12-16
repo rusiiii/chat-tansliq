@@ -682,9 +682,17 @@ class StoryBot(private val svc: FollowService) {
             heartNow = h
         }
         if (!ok && likeAttempt < 2) {
-            // TƏKRAR BASMA: ikinci basış bəyənməni geri çəkir. Yalnız gözləyib yenidən yoxlayırıq.
+            // gözləyib yenidən yoxlayırıq (tez təkrar basma bəyənməni geri çəkir)
             likeAttempt++
             later(1200) { verifyLike(next) }
+            return
+        }
+        if (!ok && likeAttempt == 2 && heartNow != null) {
+            // 3.7 san sonra da "Like Story" dəyişməyibsə, toxunuş çatmayıb: bir dəfə təkrar
+            likeAttempt++
+            log("like toxunuşu çatmayıb, bir dəfə təkrar")
+            svc.tapAt(heartNow)
+            later(1800) { verifyLike(next) }
             return
         }
         likedUser++
@@ -778,8 +786,8 @@ class StoryBot(private val svc: FollowService) {
         val root = svc.rootInActiveWindow
         val et = root?.let { findInput(it) }
         if (et == null) {
-            // sahə yoxdur: ya göndərilib, ya ekran dəyişib
-            later(300) { verifyComment(phrase, next) }
+            // sahə yoxdur: göndərilib, ya da klaviatura bağlanıb (qaralama yoxlanır)
+            later(300) { verifySend(phrase, next, attempt) }
             return
         }
         if (attempt == 0) dumpAs(root, "comment-typed")
@@ -810,30 +818,37 @@ class StoryBot(private val svc: FollowService) {
         later(if (did) 1800L else 200L) { verifySend(phrase, next, attempt) }
     }
 
+    /** Yazılan mətn hələ ekranda (sahədə və ya qaralama kimi) qalıbsa, göndərilməyib. */
+    private fun draftLeft(root: AccessibilityNodeInfo?, phrase: String): Boolean {
+        if (root == null) return false
+        val p = Screen.norm(phrase)
+        return Screen.ordered(root).any {
+            val t = Screen.norm(it.text)
+            t.isNotEmpty() && t == p
+        }
+    }
+
     private fun verifySend(phrase: String, next: () -> Unit, attempt: Int) {
         if (!running()) return
         val root = svc.rootInActiveWindow
         val et = root?.let { findInput(it) }
-        val txt = et?.text?.toString()?.trim() ?: ""
-        val still = et != null && txt == phrase
-        if (!still) { verifyComment(phrase, next); return }
-        if (attempt < 3) { sendComment(phrase, next, attempt + 1); return }
+        if (!draftLeft(root, phrase)) { verifyComment(phrase, next); return }
+        if (attempt < 3) {
+            if (et == null && root != null) {
+                // klaviatura bağlanıb, amma mətn göndərilməyib: sahəni yenidən açırıq
+                log("mətn göndərilməyib (qaralama qalıb), sahə yenidən açılır")
+                findComposer(root)?.let { svc.tapAt(it) }
+                later(1800) { sendComment(phrase, next, attempt + 1) }
+            } else {
+                sendComment(phrase, next, attempt + 1)
+            }
+            return
+        }
         actionFail("Göndər düyməsi tapılmadı / mesaj göndərilmədi", root, "comment-fail")
         clearInput(et)
         commentedUser = StoryStore.commentsPer
         closeKeyboard()
         later(900) { next() }
-    }
-
-    private fun verifyComment(phrase: String, next: () -> Unit) {
-        if (!running()) return
-        val root = svc.rootInActiveWindow
-        commentedUser++
-        commentsRun++
-        StoryStore.bump(current, "comment")
-        log("şərh göndərildi: $phrase")
-        if (root != null && svc.imeVisible()) closeKeyboard()
-        later(1200) { next() }
     }
 
     private fun clearInput(et: AccessibilityNodeInfo?) {
