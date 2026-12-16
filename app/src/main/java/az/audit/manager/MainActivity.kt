@@ -17,6 +17,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -69,8 +70,26 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnStop).setOnClickListener { service()?.stopAll() ?: toast("Xidmət işləmir") }
         findViewById<Button>(R.id.btnPause).setOnClickListener { service()?.pause() ?: toast("Xidmət işləmir") }
         findViewById<Button>(R.id.btnResume).setOnClickListener { service()?.resume() ?: toast("Xidmət işləmir") }
-        findViewById<Button>(R.id.btnPost).setOnClickListener { postPressed() }
-        findViewById<Button>(R.id.btnImport).setOnClickListener { pickFile() }
+        val et = findViewById<EditText>(R.id.etPost)
+        et.setText(Store.lastLink)
+        val rg = findViewById<RadioGroup>(R.id.rgGender)
+        rg.check(when (Store.gender) { "female" -> R.id.rbFemale; "male" -> R.id.rbMale; else -> R.id.rbAll })
+        val note = findViewById<TextView>(R.id.tvGenderNote)
+        note.visibility = if (Store.gender == "all") View.GONE else View.VISIBLE
+        rg.setOnCheckedChangeListener { _, id ->
+            Store.gender = when (id) { R.id.rbFemale -> "female"; R.id.rbMale -> "male"; else -> "all" }
+            note.visibility = if (Store.gender == "all") View.GONE else View.VISIBLE
+        }
+        val cbOpen = findViewById<CheckBox>(R.id.cbOpen)
+        val cbPriv = findViewById<CheckBox>(R.id.cbPrivate)
+        cbOpen.isChecked = Store.allowOpen
+        cbPriv.isChecked = Store.allowPrivate
+        cbOpen.setOnCheckedChangeListener { b, on ->
+            if (!on && !cbPriv.isChecked) { b.isChecked = true; toast("Ən azı biri seçilməlidir") } else Store.allowOpen = on
+        }
+        cbPriv.setOnCheckedChangeListener { b, on ->
+            if (!on && !cbOpen.isChecked) { b.isChecked = true; toast("Ən azı biri seçilməlidir") } else Store.allowPrivate = on
+        }
         findViewById<Button>(R.id.btnSettings).setOnClickListener { showSettings() }
         findViewById<Button>(R.id.btnExport).setOnClickListener { exportFile() }
         findViewById<Button>(R.id.btnClear).setOnClickListener { clearMenu() }
@@ -96,30 +115,21 @@ class MainActivity : Activity() {
             enabled.contains("$packageName/.FollowService")
     }
 
-    private fun postPressed() {
-        if (!accessibilityOn()) {
-            toast("Əvvəlcə Giriş xidmətini aktiv edin")
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            return
-        }
-        val link = findViewById<EditText>(R.id.etPost).text.toString().trim()
-        if (link.isEmpty()) { toast("Əvvəlcə post linkini yapışdırın"); return }
-        val s = service()
-        if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
-        if (Store.state != "idle") { toast("Əvvəlcə STOP basın, sonra yenidən cəhd edin"); return }
-        if (!s.startFromPost(link)) toast("Link tanınmadı. Nümunə: instagram.com/p/XXXXXXX/")
-    }
-
     private fun startPressed() {
         if (!accessibilityOn()) {
             toast("Əvvəlcə Giriş xidmətini aktiv edin")
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             return
         }
-        if (Store.left == 0) { toast("İşlənəcək profil yoxdur. Fayl yükləyin."); return }
         val s = service()
         if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
-        if (Store.state == "paused") s.resume() else s.start()
+        if (Store.state == "paused") { s.resume(); return }
+        if (Store.state == "running") { toast("Artıq işləyir"); return }
+
+        val link = findViewById<EditText>(R.id.etPost).text.toString().trim()
+        Store.lastLink = link
+        if (link.isEmpty()) { toast("Əvvəlcə post linkini yapışdırın"); return }
+        if (!s.startFromPost(link)) toast("Link tanınmadı. Nümunə: instagram.com/p/XXXXXXX/")
     }
 
     // ---------- UI yeniləmə ----------
@@ -137,6 +147,8 @@ class MainActivity : Activity() {
             st += " · ${sec} san"
         }
         tvStatus.text = "$st   (bu gün: ${Store.dailyCount()}/${Store.dailyLimit})"
+        val sk = Store.profiles.count { it.status == Store.SKIP }
+        if (sk > 0) tvStatus.text = "${tvStatus.text}  · keçilən: $sk"
         tvLast.text = if (Store.last.isNotEmpty()) "Sonuncu işlənmiş: @${Store.last}" else ""
 
         if (shownVersion != Store.version) {
@@ -161,22 +173,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // ---------- fayl idxalı / ixracı ----------
-    private fun pickFile() {
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
-        i.addCategory(Intent.CATEGORY_OPENABLE)
-        i.type = "*/*"
-        i.putExtra(
-            Intent.EXTRA_MIME_TYPES,
-            arrayOf(
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                "application/vnd.ms-excel", "text/csv", "text/comma-separated-values",
-                "text/plain", "application/octet-stream"
-            )
-        )
-        startActivityForResult(i, 1)
-    }
-
+    // ---------- nəticələrin ixracı ----------
     private fun exportFile() {
         if (Store.total == 0) { toast("İxrac üçün məlumat yoxdur"); return }
         val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
@@ -203,19 +200,7 @@ class MainActivity : Activity() {
             }
             return
         }
-        if (requestCode == 1) {
-            Thread {
-                try {
-                    val names = FileParser.parse(this, uri)
-                    runOnUiThread {
-                        val (added, dup) = Store.addAll(names)
-                        toast("$added profil əlavə edildi, $dup təkrar silindi")
-                    }
-                } catch (e: Exception) {
-                    runOnUiThread { toast("Fayl oxunmadı: ${e.message}") }
-                }
-            }.start()
-        } else if (requestCode == 2) {
+        if (requestCode == 2) {
             try {
                 val sb = StringBuilder("istifadəçi,status,qeyd\n")
                 for (p in Store.profiles) {

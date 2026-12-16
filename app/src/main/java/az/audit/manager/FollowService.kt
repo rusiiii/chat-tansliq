@@ -121,6 +121,7 @@ class FollowService : AccessibilityService() {
         val kind = if (m.groupValues[1] == "reels") "reel" else m.groupValues[1]
         val path = "$kind/${m.groupValues[2]}"
         sessionDone = 0; batch = 0; failStreak = 0
+        openTries = 0
         queue = HashSet()
         Store.state = "running"
         Store.statusText = "Post açılır"
@@ -134,39 +135,99 @@ class FollowService : AccessibilityService() {
             finish("Instagram tətbiqi quraşdırılmayıb")
             return true
         }
-        schedule(7000) { openLikers(0) }
+        schedule(7000) { openLikers() }
         return true
     }
 
-    private fun openLikers(tries: Int) {
+    private var openTries = 0
+    private val hearts = setOf("like", "unlike", "liked", "bəyən", "bəyənmə", "beğen")
+    private val countRe = Regex("^[0-9][0-9.,]*\\s?[km]?$|^[0-9][0-9.,]*\\s?(likes|bəyənmə)$")
+    private val privatePhrases = listOf(
+        "this account is private", "account is private", "private account",
+        "bu hesab gizlidir", "hesab gizlidir", "bu hesab şəxsidir", "hesab şəxsidir",
+        "hesab məxfidir", "bu hesab xüsusidir", "özəl hesab", "gizli hesap",
+        "закрытый аккаунт", "закрытый"
+    )
+
+    /** Postda bəyənənlər siyahısını açır: bir neçə üsulu (toxunma və jest) növbə ilə sınayır. */
+    private fun openLikers() {
         if (Store.state != "running") return
         val root = rootInActiveWindow
         if (root != null && containsAny(root, BLOCK)) { safetyStop(); return }
-        if (root != null) {
-            if (hasExact(root, likesTitle)) { collect(0, 0); return }
-            val n = findContaining(root, likePhrases)
-            if (n != null) {
-                clickNode(n)
-                schedule(3500) { afterOpen(0) }
-                return
-            }
-        }
-        if (tries < 4) {
-            if (tries >= 1 && root != null) scrollOnce(root)
-            schedule(2500) { openLikers(tries + 1) }
-        } else {
-            finish("Bəyənənlər siyahısı açılmadı: post səhifəsində bəyənmə sayı tapılmadı")
-        }
-    }
-
-    private fun afterOpen(tries: Int) {
-        if (Store.state != "running") return
-        val root = rootInActiveWindow
-        if (root != null && (hasExact(root, likesTitle) || likerRows(root).isNotEmpty())) {
+        if (root != null && (hasExact(root, likesTitle) || likerRows(root).size >= 4)) {
             collect(0, 0); return
         }
-        if (tries < 3) schedule(2000) { afterOpen(tries + 1) }
-        else finish("Bəyənənlər siyahısı açılmadı")
+        if (openTries >= 8) {
+            if (root != null) dumpTree(root)
+            finish("Bəyənənlər siyahısı açılmadı. Diaqnostika faylı yazıldı (Təmizlə → Diaqnostika faylı). İstəsəniz siyahını özünüz açıb START basın.")
+            return
+        }
+        openTries++
+        Store.statusText = "Bəyənənlər siyahısı açılır (cəhd $openTries/8)"
+        Store.version++
+        if (root != null) {
+            val cands = likeCandidates(root)
+            if (cands.isNotEmpty()) {
+                val c = cands[((openTries - 1) / 2) % cands.size]
+                if (openTries % 2 == 1) clickNode(c) else tapAt(c)
+                schedule(3500) { openLikers() }
+                return
+            }
+            if (openTries % 3 == 0) swipeUp()
+        }
+        schedule(2500) { openLikers() }
+    }
+
+    private fun allNodes(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {
+        val nodes = ArrayList<AccessibilityNodeInfo>()
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.add(root)
+        while (stack.isNotEmpty()) {
+            val n = stack.removeLast()
+            nodes.add(n)
+            for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
+        }
+        return nodes
+    }
+
+    private fun likeCandidates(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {
+        val out = ArrayList<AccessibilityNodeInfo>()
+        val nodes = allNodes(root)
+        for (ph in likePhrases) {
+            val hit = nodes.firstOrNull {
+                val t = norm(it.text)
+                val d = norm(it.contentDescription)
+                (t.length in 1..60 && t.contains(ph)) || (d.length in 1..60 && d.contains(ph))
+            }
+            if (hit != null && hit !in out) out.add(hit)
+        }
+        for (h in nodes) {
+            val t = norm(h.text)
+            val d = norm(h.contentDescription)
+            if (t !in hearts && d !in hearts) continue
+            val par = h.parent ?: continue
+            var seen = false
+            for (i in 0 until par.childCount) {
+                val s = par.getChild(i) ?: continue
+                if (s == h) { seen = true; continue }
+                if (!seen) continue
+                val st = norm(s.text).ifEmpty { norm(s.contentDescription) }
+                if (countRe.matches(st) && s !in out) out.add(s)
+            }
+        }
+        return out
+    }
+
+    private fun tapAt(node: AccessibilityNodeInfo) {
+        val r = android.graphics.Rect()
+        node.getBoundsInScreen(r)
+        if (r.width() <= 0 || r.height() <= 0) return
+        val path = android.graphics.Path()
+        path.moveTo(r.exactCenterX(), r.exactCenterY())
+        val g = android.accessibilityservice.GestureDescription.Builder()
+            .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 60))
+            .build()
+        dispatchGesture(g, null, null)
     }
 
     private fun collect(scrolls: Int, noNew: Int) {
@@ -182,7 +243,12 @@ class FollowService : AccessibilityService() {
         for (n in rows) if (q.add(n)) fresh++
         Store.addAll(q.toList())
         val pending = Store.profiles.count { it.status == Store.PENDING && it.name in q }
-        val target = if (Store.limitCount > 0) Store.limitCount * 3 / 2 + 5 else 500
+        val mult = when {
+            Store.gender != "all" -> 5
+            !Store.allowOpen || !Store.allowPrivate -> 3
+            else -> 2
+        }
+        val target = if (Store.limitCount > 0) Store.limitCount * mult + 10 else 500
         Store.statusText = "Toplanır: $pending (düymə: $btns, ad: ${rows.size}, sürüşmə: $scrolls)"
         Store.version++
 
@@ -475,6 +541,34 @@ class FollowService : AccessibilityService() {
         return null
     }
 
+    // ---------- filtrlər: açıq/qapalı profil və cins ----------
+    private fun filterReason(root: AccessibilityNodeInfo, btn: AccessibilityNodeInfo): String? {
+        val priv = containsAny(root, privatePhrases)
+        if (priv && !Store.allowPrivate) return "Qapalı profil (keçildi)"
+        if (!priv && !Store.allowOpen) return "Açıq profil (keçildi)"
+        if (Store.gender != "all") {
+            val g = Names.detect(profileTexts(root, btn))
+            if (g == null) return "Cins təyin edilmədi (keçildi)"
+            if (g != Store.gender) return "Cins uyğun deyil (keçildi)"
+        }
+        return null
+    }
+
+    /** Əsas düymədən yuxarıdakı mətnlər: ad, soyad, bio (statistika rəqəmləri istisna). */
+    private fun profileTexts(root: AccessibilityNodeInfo, btn: AccessibilityNodeInfo): List<String> {
+        val br = android.graphics.Rect()
+        btn.getBoundsInScreen(br)
+        val r = android.graphics.Rect()
+        val out = ArrayList<String>()
+        for (n in allNodes(root)) {
+            val t = n.text?.toString() ?: continue
+            if (t.isBlank()) continue
+            n.getBoundsInScreen(r)
+            if (r.top < br.top) out.add(t)
+        }
+        return out
+    }
+
     /** Profilin əsas Follow/Following düyməsi: ən yuxarıdakı geniş düymə (təklif kartlarındakılar deyil). */
     private fun mainButton(root: AccessibilityNodeInfo): Pair<AccessibilityNodeInfo, Boolean>? {
         val minW = resources.displayMetrics.widthPixels * 0.30
@@ -530,6 +624,10 @@ class FollowService : AccessibilityService() {
             else record(p, Store.FAIL, "Follow düyməsi tapılmadı")
             return
         }
+        val skipReason = filterReason(root, btn)
+        if (skipReason != null) {
+            record(p, Store.SKIP, skipReason); return
+        }
         if (Store.auto) {
             clickNode(btn)
             schedule(3000) { verify(p) }
@@ -563,8 +661,8 @@ class FollowService : AccessibilityService() {
     private fun record(p: Profile, status: Int, note: String) {
         Store.setStatus(p, status, note)
         Store.current = null
-        sessionDone++
-        if (status == Store.FAIL) failStreak++ else failStreak = 0
+        if (status != Store.SKIP) sessionDone++
+        if (status == Store.FAIL) failStreak++ else if (status == Store.OK) failStreak = 0
         if (failStreak >= 5) {
             pause()
             Store.statusText = "5 ardıcıl uğursuzluq — təhlükəsizlik üçün fasilə"

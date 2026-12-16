@@ -147,6 +147,18 @@ object Store {
     var auto: Boolean
         get() = prefs?.getBoolean("auto", true) ?: true
         set(v) { prefs?.edit()?.putBoolean("auto", v)?.apply() }
+    var gender: String
+        get() = prefs?.getString("gender", "all") ?: "all"
+        set(v) { prefs?.edit()?.putString("gender", v)?.apply() }
+    var allowOpen: Boolean
+        get() = prefs?.getBoolean("allowOpen", true) ?: true
+        set(v) { prefs?.edit()?.putBoolean("allowOpen", v)?.apply() }
+    var allowPrivate: Boolean
+        get() = prefs?.getBoolean("allowPrivate", true) ?: true
+        set(v) { prefs?.edit()?.putBoolean("allowPrivate", v)?.apply() }
+    var lastLink: String
+        get() = prefs?.getString("lastLink", "") ?: ""
+        set(v) { prefs?.edit()?.putString("lastLink", v)?.apply() }
     var useSearch: Boolean
         get() = prefs?.getBoolean("useSearch", true) ?: true
         set(v) { prefs?.edit()?.putBoolean("useSearch", v)?.apply() }
