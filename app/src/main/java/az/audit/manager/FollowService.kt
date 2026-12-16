@@ -83,8 +83,13 @@ class FollowService : AccessibilityService() {
         }
     }
 
+    private var lastTask: (() -> Unit)? = null
+    private var lastDue = 0L
+    private var pausedLeft = 600L
+
     fun pause() {
         if (Store.state != "running") return
+        pausedLeft = (lastDue - System.currentTimeMillis()).coerceIn(600L, 3_600_000L)
         h.removeCallbacksAndMessages(null)
         Store.state = "paused"
         Store.statusText = "Fasilədə"
@@ -96,12 +101,18 @@ class FollowService : AccessibilityService() {
         if (Store.state != "paused") return
         Store.state = "running"
         failStreak = 0
-        if (Store.mode == "story") { storyBot.resume(); return }
-        next()
+        Store.statusText = "Davam edilir"
+        Store.version++
+        DiagLog.log(if (Store.mode == "story") "story" else "follow", "DAVAM edildi")
+        val t = lastTask
+        if (t != null) schedule(pausedLeft) { t() }
+        else if (Store.mode == "follow") next()
+        else finish("Davam etmək mümkün olmadı, yenidən START basın")
     }
 
     fun stopAll() {
         h.removeCallbacksAndMessages(null)
+        lastTask = null
         Store.state = "idle"
         Store.statusText = "Dayandırıldı"
         queue = null
@@ -113,6 +124,7 @@ class FollowService : AccessibilityService() {
     internal fun finish(msg: String) {
         DiagLog.log(if (Store.mode == "story") "story" else "follow", "DAYANDI: $msg")
         h.removeCallbacksAndMessages(null)
+        lastTask = null
         Store.state = "idle"
         Store.statusText = msg
         queue = null
@@ -154,6 +166,7 @@ class FollowService : AccessibilityService() {
     /** Postu açıb bəyənənlər siyahısını açmağa çalışır, açılanda [then] çağırılır. */
     internal fun beginLikersList(path: String, then: () -> Unit): Boolean {
         openTries = 0
+        likersPath = path
         afterListOpen = then
         if (!viewUri("https://www.instagram.com/$path/")) return false
         schedule(7000) { openLikers() }
@@ -176,6 +189,7 @@ class FollowService : AccessibilityService() {
     }
 
     private var openTries = 0
+    private var likersPath = ""
     private val hearts = setOf("like", "unlike", "liked", "bəyən", "bəyənmə", "beğen")
     private val countRe = Regex("^[0-9][0-9.,]*\\s?[km]?$|^[0-9][0-9.,]*\\s?(likes|bəyənmə)$")
     private val privatePhrases = listOf(
@@ -204,6 +218,14 @@ class FollowService : AccessibilityService() {
             return
         }
         openTries++
+        if ((openTries == 3 || openTries == 6) && likersPath.isNotEmpty() &&
+            (root == null || root.packageName?.toString() != "com.instagram.android")
+        ) {
+            DiagLog.log(if (Store.mode == "story") "story" else "follow", "Instagram önə çıxmayıb, post yenidən açılır")
+            viewUri("https://www.instagram.com/$likersPath/")
+            schedule(6000) { openLikers() }
+            return
+        }
         Store.statusText = "Bəyənənlər siyahısı açılır (cəhd $openTries/8)"
         Store.version++
         DiagLog.log(if (Store.mode == "story") "story" else "follow", "siyahı açma cəhdi $openTries/8")
@@ -470,6 +492,8 @@ class FollowService : AccessibilityService() {
     }
 
     internal fun schedule(ms: Long, r: () -> Unit) {
+        lastTask = r
+        lastDue = System.currentTimeMillis() + ms
         Store.nextAt = System.currentTimeMillis() + ms
         h.postDelayed({ Store.nextAt = 0; r() }, ms)
     }

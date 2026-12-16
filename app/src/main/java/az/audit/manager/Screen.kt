@@ -27,10 +27,21 @@ object Screen {
     }
 
     /** Ehtiyat üsul: sətirləri ekrandakı mövqeyinə görə qruplaşdırıb hər sətirin ilk istifadəçi adını götürür. */
-    private fun rowUsers(root: AccessibilityNodeInfo, screenH: Int): List<String> {
+    private val ringRe = Regex("^@\\d{6,}$")
+
+    /** Sətirlərdən (ad, mərkəzY) siyahısı və stori halqası işarələrinin mərkəz Y-ləri. */
+    private fun rowUsers(root: AccessibilityNodeInfo, screenH: Int): Users {
         class T(val text: String, val top: Int, val left: Int)
         val items = ArrayList<T>()
         val r = Rect()
+        val rings = ArrayList<Int>()
+        for (n in ordered(root)) {
+            val dd = n.contentDescription?.toString()?.trim() ?: ""
+            if (dd.isNotEmpty() && ringRe.matches(dd)) {
+                n.getBoundsInScreen(r)
+                if (r.width() > 0 && r.height() > 0 && r.top >= screenH * 0.12) rings.add(r.centerY())
+            }
+        }
         for (n in ordered(root)) {
             val t = n.text?.toString()?.trim() ?: continue
             if (t.isEmpty() || (n.className?.toString() ?: "").contains("EditText")) continue
@@ -40,7 +51,9 @@ object Screen {
         }
         items.sortWith(compareBy({ it.top }, { it.left }))
         val out = LinkedHashSet<String>()
+        val story = LinkedHashSet<String>()
         val gap = (screenH * 0.04).toInt()
+        val near = (screenH * 0.07).toInt()
         var lastTop = Int.MIN_VALUE
         var rowDone = false
         for (x in items) {
@@ -49,9 +62,12 @@ object Screen {
             if (rowDone) continue
             val u = candidate(x.text) ?: continue
             out.add(u)
+            // halqa işarəsi bu sətrin adına yaxındırsa, istifadəçinin storisi var
+            val cy = x.top + (screenH * 0.012).toInt()
+            if (rings.any { Math.abs(it - cy) <= near }) story.add(u)
             rowDone = true
         }
-        return out.toList()
+        return Users(out.toList(), story.toList(), true)
     }
 
     private val storyRe = Regex("view\\s+([a-z0-9._]+)['’]s\\s+(?:\\w+\\s+)?story", RegexOption.IGNORE_CASE)
@@ -93,7 +109,7 @@ object Screen {
         }
         if (everyone.size >= 3) return Users(everyone.toList(), withStory.toList())
         val rows = rowUsers(root, screenH)
-        return if (rows.size > everyone.size) Users(rows, emptyList(), true)
+        return if (rows.all.size > everyone.size) rows
         else Users(everyone.toList(), withStory.toList())
     }
 

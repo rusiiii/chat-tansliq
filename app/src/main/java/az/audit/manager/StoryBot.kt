@@ -35,6 +35,23 @@ class StoryBot(private val svc: FollowService) {
     private val timeRe = Regex("^\\d+\\s?(s|m|h|d|w|sec|min|hr|san|dəq|saat|gün)?$")
     private val headerRe = Regex("[a-z0-9._]+['’]s\\s+story")
     private var confirmTries = 0
+    private val tabRe = Regex("^[\\d.,]+\\s?[km]?\\s+(followers|following|mutual|izləyici.*|izlədiyi.*)$")
+    private val privWords = listOf("this account is private", "bu hesab gizlidir", "hesab gizlidir", "this account is private.")
+    private val postsRe = Regex("^[\\d.,]+\\s?[km]?\\s?posts$")
+
+    /** Profil səhifəsi (stori bitib/yoxdur, Instagram profilə qayıdıb). */
+    private fun isProfileScreen(root: AccessibilityNodeInfo): Boolean {
+        var posts = false; var foll = false
+        for (n in Screen.ordered(root)) {
+            val t = Screen.norm(n.text); val d = Screen.norm(n.contentDescription)
+            if (t == "posts" || postsRe.matches(d)) posts = true
+            if (t == "followers" || t == "following") foll = true
+        }
+        return posts && foll
+    }
+
+    private fun isPrivateScreen(root: AccessibilityNodeInfo): Boolean =
+        Screen.ordered(root).any { n -> val t = Screen.norm(n.text); privWords.any { t.startsWith(it) } }
 
     private fun isUnlike(s: String) =
         s.startsWith("unlike") || s.startsWith("liked") || s == "bəyənilib" || s == "beğenildi" ||
@@ -255,7 +272,7 @@ class StoryBot(private val svc: FollowService) {
         val ns = Screen.ordered(root)
         val profile = ns.any { Screen.norm(it.text) in setOf("posts", "paylaşımlar") }
         return !profile && (Screen.findEditText(root) != null ||
-            ns.any { Screen.norm(it.text) in listTitles || Screen.norm(it.text) in setOf("followers", "izləyicilər") })
+            ns.any { Screen.norm(it.text) in listTitles || tabRe.matches(Screen.norm(it.text)) })
     }
 
     private fun openFollowers(tries: Int) {
@@ -315,13 +332,8 @@ class StoryBot(private val svc: FollowService) {
         if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
         val u = Screen.users(root, svc.resources.displayMetrics.heightPixels)
         if (scrolls == 0) { dump(root); dumpAs(root, "list") }
-        if (u.textOnly && scrolls == 0) log("DİQQƏT: storisi olanlar ayrıla bilmir, siyahıdakı hamı sınanacaq")
-        if (u.textOnly) {
-            for (n in u.all) {
-                if (n == skipName || n in inQueue || StoryStore.isDone(n)) continue
-                inQueue.add(n); queue.add(n)
-            }
-        }
+        if (u.textOnly && scrolls == 0) log("siyahı mətn üzrə oxundu: yalnız stori halqası olanlar götürülür (halqalı: ${u.withStory.size})")
+
 
         var freshAll = 0
         for (n in u.all) if (seenAll.add(n)) freshAll++
@@ -371,7 +383,7 @@ class StoryBot(private val svc: FollowService) {
         if (!svc.viewUri("https://www.instagram.com/stories/$name/")) {
             svc.finish("Instagram tətbiqi quraşdırılmayıb"); return
         }
-        later(6500) { firstFrame(0) }
+        later(5000) { firstFrame(0) }
     }
 
     private fun firstFrame(tries: Int) {
@@ -379,6 +391,14 @@ class StoryBot(private val svc: FollowService) {
         val root = svc.rootInActiveWindow
         if (root != null && svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
         if (root != null && (inViewer(root) || hasViewStoryBtn(root))) { act(); return }
+        if (root != null && isProfileScreen(root)) {
+            val priv = isPrivateScreen(root)
+            log("@$current: ${if (priv) "gizli hesab" else "aktiv stori yoxdur"}, keçilir")
+            dumpAs(root, if (priv) "gizli-hesab" else "stori-yoxdur")
+            if (current != null) finalizeUser(StoryStore.SKIP, if (priv) "Gizli hesab" else "Stori yoxdur")
+            afterUser()
+            return
+        }
         if (tries < 3) { later(2200) { firstFrame(tries + 1) }; return }
         if (root != null) { dump(root); dumpAs(root, "stori-acilmadi") }
         log("@$current üçün stori açılmadı")
@@ -440,10 +460,15 @@ class StoryBot(private val svc: FollowService) {
             if (single) { endSingleUser() } else { exitViewer(); later(1500) { act() } }
             return
         }
+        if (!inViewer(root) && single && isProfileScreen(root)) {
+            log("stori bitdi, profilə qayıdıldı")
+            endSingleUser()
+            return
+        }
         if (!inViewer(root)) {
             emptyFrames++
             val loading = loadingViewer(root)
-            val limit = if (loading) 6 else 3
+            val limit = if (loading) 6 else 4
             log("stori ekranı görünmür ($emptyFrames/$limit)")
             if (emptyFrames == 1) dumpAs(root, "viewer-yox")
             if (emptyFrames >= limit) { viewerClosed(root); return }
