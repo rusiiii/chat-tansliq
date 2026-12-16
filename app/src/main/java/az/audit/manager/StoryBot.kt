@@ -144,7 +144,7 @@ class StoryBot(private val svc: FollowService) {
         likedUser = 0; commentedUser = 0; framesUser = 0
         framesRun = 0; started = 0; usersDone = 0; commentsRun = 0
         mismatch = 0; emptyFrames = 0; likeFails = 0; likeOff = false; ringTaps = 0; confirmTries = 0
-        seeMoreTaps = 0; suggestedOnly = 0
+        seeMoreTaps = 0; suggestedOnly = 0; moreFail = 0; lastMoreSeen = 0
         lastPhrase = ""
         StoryStore.actionFails = 0
         skipName = compName
@@ -372,24 +372,54 @@ class StoryBot(private val svc: FollowService) {
         Store.statusText = "Stori sahibləri toplanır: ${queue.size} (siyahıda: ${seenAll.size}, sürüşmə: $scrolls)"
         Store.version++
 
+        val hh = svc.resources.displayMetrics.heightPixels
         if (more != null) {
-            // siyahının sonunda "See more": basılmasa qalan izləyicilər açılmır
+            // "See more" görünən kimi dayanırıq: yaxşı görünən yerə gətirib basırıq, sonra davam edirik
+            suggestedOnly = 0
+            if (seenAll.size > lastMoreSeen) { moreFail = 0; lastMoreSeen = seenAll.size } else moreFail++
+            if (moreFail >= 6) {
+                log("\"See more\" basılır, amma siyahı artmır, bitdi sayılır")
+                dumpAs(root, "see-more-fail")
+                beginUsers(root)
+                return
+            }
+            val b = Rect(); more.getBoundsInScreen(b)
+            val cy = if (b.height() > 0) b.centerY() else b.top
+            if (b.height() < 30 || cy < hh * 0.30f) {
+                log("\"See more\" yuxarıda gizlidir, aşağı çəkilir")
+                svc.swipeFrac(0.40f, 0.62f, 350)
+                later(1500) { collectStories(scrolls + 1, 0) }
+                return
+            }
+            if (cy > hh * 0.88f) {
+                log("\"See more\" aşağıdadır, yuxarı çəkilir")
+                svc.swipeFrac(0.70f, 0.55f, 350)
+                later(1500) { collectStories(scrolls + 1, 0) }
+                return
+            }
             seeMoreTaps++
             log("\"See more\" basılır ($seeMoreTaps)")
             dumpAs(root, "see-more")
-            if (seeMoreTaps % 2 == 1) svc.tapAt(more) else svc.clickNode(more)
-            suggestedOnly = 0
+            var anc: AccessibilityNodeInfo? = more
+            var k = 0
+            while (anc != null && !anc.isClickable && k < 3) { anc = anc.parent; k++ }
+            if (seeMoreTaps % 2 == 1) svc.tapAt(more) else svc.clickNode(anc ?: more)
             later(3200) { collectStories(scrolls + 1, 0) }
             return
         }
         if (sugg != null) {
             suggestedOnly++
-            if (suggestedOnly >= 2) {
-                log("\"Suggested for you\" bölməsinə çatıldı, siyahı bitdi")
-                dumpAs(root, "suggested")
-                beginUsers(root)
+            if (suggestedOnly <= 3) {
+                // "See more" yuxarıda gizlənmiş ola bilər: bir az geri çəkib yoxlayırıq
+                log("\"Suggested for you\" göründü, \"See more\" axtarılır ($suggestedOnly/3)")
+                svc.swipeFrac(0.35f, 0.65f, 350)
+                later(1500) { collectStories(scrolls + 1, 0) }
                 return
             }
+            log("\"Suggested for you\" bölməsinə çatıldı, \"See more\" yoxdur: siyahı bitdi")
+            dumpAs(root, "suggested")
+            beginUsers(root)
+            return
         } else suggestedOnly = 0
 
         val stall = if (freshAll == 0) noNew + 1 else 0
@@ -405,6 +435,8 @@ class StoryBot(private val svc: FollowService) {
     private val suggestedWords = listOf("suggested for you", "sizin üçün təklif", "рекомендации для вас", "sana önerilenler")
     private val seeMoreWords = listOf("see more", "daha çox", "показать ещё", "daha fazla")
     private var seeMoreTaps = 0
+    private var moreFail = 0
+    private var lastMoreSeen = 0
     private var suggestedOnly = 0
 
     private fun findByText(root: AccessibilityNodeInfo, words: List<String>): AccessibilityNodeInfo? {

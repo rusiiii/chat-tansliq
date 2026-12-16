@@ -440,6 +440,19 @@ class FollowService : AccessibilityService() {
         }
     }
 
+    /** Ekranın hündürlüyünün payları ilə şaquli sürüşdürmə (kiçik düzəliş üçün). */
+    internal fun swipeFrac(fromY: Float, toY: Float, ms: Long = 400) {
+        val dm = resources.displayMetrics
+        val x = dm.widthPixels / 2f
+        val path = android.graphics.Path()
+        path.moveTo(x, dm.heightPixels * fromY)
+        path.lineTo(x, dm.heightPixels * toY)
+        val g = android.accessibilityservice.GestureDescription.Builder()
+            .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, ms))
+            .build()
+        dispatchGesture(g, null, null)
+    }
+
     /** Ekranın ortasından yuxarı-aşağı sürüşdürmə (aşağı çəkmə = səhifənin əvvəlinə). */
     internal fun swipeDown() {
         val dm = resources.displayMetrics
