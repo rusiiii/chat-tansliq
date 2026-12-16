@@ -11,6 +11,7 @@ import java.util.Locale
 object DiagLog {
     private val logs = HashMap<String, ArrayDeque<String>>()
     private val dumps = HashMap<String, String>()
+    private val named = HashMap<String, LinkedHashMap<String, String>>()
     private val shortFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
     private val longFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
 
@@ -24,6 +25,12 @@ object DiagLog {
     @Synchronized
     fun setDump(section: String, text: String) {
         dumps[section] = "(${shortFmt.format(Date())})\n$text"
+    }
+
+    /** Adlandırılmış ekran: üzərinə yazılmır (məs. "comment-open", "like-fail"), hər ad üçün sonuncu saxlanır. */
+    @Synchronized
+    fun setNamed(section: String, name: String, text: String) {
+        named.getOrPut(section) { LinkedHashMap() }[name] = "(${shortFmt.format(Date())})\n$text"
     }
 
     @Synchronized
@@ -40,6 +47,12 @@ object DiagLog {
         if (q == null || q.isEmpty()) sb.append("(boşdur)\n") else for (l in q) sb.append(l).append('\n')
         sb.append("\n--- Son oxunan ekran ---\n")
         sb.append(dumps[section] ?: "(hələ ekran oxunmayıb)").append('\n')
+        val nm = named[section]
+        if (nm != null) {
+            for ((name, text) in nm) {
+                sb.append("\n--- Ekran: ").append(name).append(" ---\n").append(text).append('\n')
+            }
+        }
         return sb.toString()
     }
 }

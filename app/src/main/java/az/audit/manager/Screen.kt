@@ -7,7 +7,52 @@ import java.util.Locale
 /** Instagram ekranını oxumaq üçün ortaq köməkçilər (hər iki bölmə istifadə edir). */
 object Screen {
 
-    class Users(val all: List<String>, val withStory: List<String>)
+    /** [textOnly] = siyahı yalnız mətn sətirlərindən oxunub, storisi olub-olmaması bilinmir. */
+    class Users(val all: List<String>, val withStory: List<String>, val textOnly: Boolean = false)
+
+    private val uiWords = setOf(
+        "followers", "following", "mutual", "search", "remove", "message", "follow", "requested",
+        "suggested", "likes", "verified", "all", "categories", "default", "earliest", "latest",
+        "sort", "by", "date", "followed", "you", "your", "back", "close", "more", "view", "profile",
+        "story", "stories", "posts", "reels", "tagged", "edit", "now", "yes", "no"
+    )
+    private val countRe = Regex("^[0-9][0-9.,]*[km]?$")
+
+    private fun candidate(text: String): String? {
+        val t = text.trim().lowercase(Locale.ROOT)
+        if (t.length < 3 || t.contains(' ') || t in uiWords || countRe.matches(t)) return null
+        val u = FileParser.normalize(t) ?: return null
+        if (u.all { it.isDigit() || it == '.' || it == '_' }) return null
+        return u
+    }
+
+    /** Ehtiyat üsul: sətirləri ekrandakı mövqeyinə görə qruplaşdırıb hər sətirin ilk istifadəçi adını götürür. */
+    private fun rowUsers(root: AccessibilityNodeInfo, screenH: Int): List<String> {
+        class T(val text: String, val top: Int, val left: Int)
+        val items = ArrayList<T>()
+        val r = Rect()
+        for (n in ordered(root)) {
+            val t = n.text?.toString()?.trim() ?: continue
+            if (t.isEmpty() || (n.className?.toString() ?: "").contains("EditText")) continue
+            n.getBoundsInScreen(r)
+            if (r.width() <= 0 || r.top < screenH * 0.12) continue
+            items.add(T(t, r.top, r.left))
+        }
+        items.sortWith(compareBy({ it.top }, { it.left }))
+        val out = LinkedHashSet<String>()
+        val gap = (screenH * 0.04).toInt()
+        var lastTop = Int.MIN_VALUE
+        var rowDone = false
+        for (x in items) {
+            if (lastTop == Int.MIN_VALUE || x.top - lastTop > gap) rowDone = false
+            lastTop = x.top
+            if (rowDone) continue
+            val u = candidate(x.text) ?: continue
+            out.add(u)
+            rowDone = true
+        }
+        return out.toList()
+    }
 
     private val storyRe = Regex("view\\s+([a-z0-9._]+)['’]s\\s+(?:\\w+\\s+)?story", RegexOption.IGNORE_CASE)
     private val profileRe = Regex("go to\\s+([a-z0-9._]+)['’]s\\s+profile", RegexOption.IGNORE_CASE)
@@ -31,7 +76,7 @@ object Screen {
      * Siyahı ekranından (bəyənənlər, izləyicilər) istifadəçilər:
      * "View X's story" = storisi var, "Go to X's profile" = storisi yoxdur.
      */
-    fun users(root: AccessibilityNodeInfo): Users {
+    fun users(root: AccessibilityNodeInfo, screenH: Int = 2400): Users {
         val everyone = LinkedHashSet<String>()
         val withStory = LinkedHashSet<String>()
         for (n in ordered(root)) {
@@ -46,7 +91,10 @@ object Screen {
             val p = profileRe.find(d)
             if (p != null) everyone.add(p.groupValues[1].lowercase(Locale.ROOT))
         }
-        return Users(everyone.toList(), withStory.toList())
+        if (everyone.size >= 3) return Users(everyone.toList(), withStory.toList())
+        val rows = rowUsers(root, screenH)
+        return if (rows.size > everyone.size) Users(rows, emptyList(), true)
+        else Users(everyone.toList(), withStory.toList())
     }
 
     /** Elementin təsvirindən sahibin adı ("Go to X's profile" / "X's story"). */

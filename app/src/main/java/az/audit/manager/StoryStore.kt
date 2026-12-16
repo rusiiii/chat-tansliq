@@ -83,7 +83,8 @@ object StoryStore {
         return t
     }
 
-    fun isDone(name: String): Boolean = (index[name]?.status ?: PENDING) != PENDING
+    /** Yalnız uğurla baxılanlar təkrar işlənmir; keçilən və uğursuzlar yenidən cəhd oluna bilər. */
+    fun isDone(name: String): Boolean = index[name]?.status == DONE
 
     fun addAll(names: List<String>): Int {
         var n = 0

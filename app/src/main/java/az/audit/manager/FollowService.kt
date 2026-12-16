@@ -191,7 +191,8 @@ class FollowService : AccessibilityService() {
         val root = rootInActiveWindow
         if (root != null && containsAny(root, BLOCK)) { safetyStop(); return }
         if (root != null && (hasExact(root, likesTitle) || likerRows(root).size >= 4 ||
-                (Screen.users(root).all.size >= 3 && Screen.findEditText(root) != null))
+                (Screen.users(root, resources.displayMetrics.heightPixels).let { !it.textOnly && it.all.size >= 3 } &&
+                    Screen.findEditText(root) != null))
         ) {
             DiagLog.log(if (Store.mode == "story") "story" else "follow", "bəyənənlər siyahısı açıq")
             afterListOpen()

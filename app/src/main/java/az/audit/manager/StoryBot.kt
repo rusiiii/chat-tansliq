@@ -33,6 +33,20 @@ class StoryBot(private val svc: FollowService) {
         "paused", "edited", "story", "your story", "follow", "following"
     )
     private val timeRe = Regex("^\\d+\\s?(s|m|h|d|w|sec|min|hr|san|dəq|saat|gün)?$")
+    private val headerRe = Regex("[a-z0-9._]+['’]s\\s+story")
+    private var confirmTries = 0
+
+    private fun isUnlike(s: String) =
+        s.startsWith("unlike") || s.startsWith("liked") || s == "bəyənilib" || s == "beğenildi" ||
+            s.startsWith("bəyənmə") && s.contains("ləğv")
+
+    private fun isLike(s: String) =
+        !isUnlike(s) && (s == "like" || s.startsWith("like story") || s == "bəyən" || s == "bəyənmək" ||
+            s.startsWith("bəyən ") || s == "beğen" || s == "нравится")
+
+    private fun dumpAs(root: AccessibilityNodeInfo?, name: String) {
+        if (root != null) DiagLog.setNamed(sec, name, Screen.dump(root))
+    }
 
     private var single = false
     private var queue = ArrayList<String>()
@@ -75,11 +89,11 @@ class StoryBot(private val svc: FollowService) {
         }
     }
 
-    private fun actionFail(msg: String, root: AccessibilityNodeInfo?) {
+    private fun actionFail(msg: String, root: AccessibilityNodeInfo?, name: String = "problem") {
         StoryStore.actionFails++
         StoryStore.version++
         log("PROBLEM: $msg")
-        if (root != null) dump(root)
+        if (root != null) { dump(root); dumpAs(root, name) }
     }
 
     private fun finishRun(msg: String) {
@@ -112,7 +126,7 @@ class StoryBot(private val svc: FollowService) {
         current = null
         likedUser = 0; commentedUser = 0; framesUser = 0
         framesRun = 0; started = 0; usersDone = 0; commentsRun = 0
-        mismatch = 0; emptyFrames = 0; likeFails = 0; likeOff = false
+        mismatch = 0; emptyFrames = 0; likeFails = 0; likeOff = false; ringTaps = 0; confirmTries = 0
         lastPhrase = ""
         StoryStore.actionFails = 0
         skipName = compName
@@ -163,12 +177,13 @@ class StoryBot(private val svc: FollowService) {
         val root = svc.rootInActiveWindow
         if (root != null && svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
         if (root != null) {
-            if (inViewer(root)) { log("stori artıq açıqdır"); act(); return }
+            if (inViewer(root) || hasViewStoryBtn(root)) { log("stori artıq açıqdır"); act(); return }
             val ring = trayRing(root)
             if (ring != null) {
-                log("halqa basıldı: ${Screen.norm(ring.contentDescription)}")
-                svc.clickNode(ring)
-                later(3500) { afterRing(0) }
+                log("halqa basıldı (cəhd ${tries + 1}): ${Screen.norm(ring.contentDescription)}")
+                dumpAs(root, "tray")
+                if (tries % 2 == 0) svc.tapAt(ring) else svc.clickNode(ring)
+                later(3500) { afterRing(0, ring) }
                 return
             }
             if (tries == 1) homeTab(root)?.let { svc.clickNode(it) }
@@ -184,12 +199,28 @@ class StoryBot(private val svc: FollowService) {
         later(2500) { trayStep(tries + 1) }
     }
 
-    private fun afterRing(tries: Int) {
+    private var ringTaps = 0
+
+    private fun afterRing(tries: Int, ring: AccessibilityNodeInfo? = null) {
         if (!running()) return
         val root = svc.rootInActiveWindow
         if (root != null && inViewer(root)) { act(); return }
-        if (tries < 3) { later(2000) { afterRing(tries + 1) }; return }
-        if (root != null) dump(root)
+        if (root != null && hasViewStoryBtn(root)) { act(); return }
+        if (tries < 2) { later(1800) { afterRing(tries + 1, ring) }; return }
+        ringTaps++
+        if (ringTaps < 3) {
+            // ikinci cəhd: başqa üsulla (klik əmri) və ya yenidən axtar
+            if (root != null) {
+                val again = trayRing(root)
+                if (again != null) {
+                    if (ringTaps % 2 == 0) svc.clickNode(again) else svc.tapAt(again)
+                    log("halqa təkrar basıldı ($ringTaps)")
+                    later(3500) { afterRing(0, again) }
+                    return
+                }
+            }
+        }
+        if (root != null) { dump(root); dumpAs(root, "tray-fail") }
         svc.finish("Stori açılmadı. Diaqnostika düyməsinə basıb faylı göndərin.")
     }
 
@@ -216,8 +247,16 @@ class StoryBot(private val svc: FollowService) {
     }
 
     // ---------- mənbə 2: rəqibin izləyiciləri ----------
-    private fun isListScreen(root: AccessibilityNodeInfo): Boolean =
-        Screen.users(root).all.size >= 3 && Screen.findEditText(root) != null
+    private fun isListScreen(root: AccessibilityNodeInfo): Boolean {
+        val u = Screen.users(root, svc.resources.displayMetrics.heightPixels)
+        if (u.all.size < 3) return false
+        if (!u.textOnly) return Screen.findEditText(root) != null || u.withStory.isNotEmpty()
+        // yalnız mətn əsasında: profil səhifəsi olmamalıdır
+        val ns = Screen.ordered(root)
+        val profile = ns.any { Screen.norm(it.text) in setOf("posts", "paylaşımlar") }
+        return !profile && (Screen.findEditText(root) != null ||
+            ns.any { Screen.norm(it.text) in listTitles || Screen.norm(it.text) in setOf("followers", "izləyicilər") })
+    }
 
     private fun openFollowers(tries: Int) {
         if (!running()) return
@@ -227,14 +266,15 @@ class StoryBot(private val svc: FollowService) {
             if (isListScreen(root)) { collectStories(0, 0); return }
             val n = followersNode(root)
             if (n != null) {
-                log("izləyicilər düyməsi basıldı")
-                svc.clickNode(n)
+                log("izləyicilər düyməsi basıldı (cəhd ${tries + 1})")
+                dumpAs(root, "profil")
+                if (tries % 2 == 0) svc.tapAt(n) else svc.clickNode(n)
                 later(3500) { afterFollowers(0) }
                 return
             }
         }
-        if (tries >= 4) {
-            if (root != null) dump(root)
+        if (tries >= 5) {
+            if (root != null) { dump(root); dumpAs(root, "profil-fail") }
             svc.finish("Rəqibin izləyici siyahısı açılmadı. Diaqnostika düyməsinə basıb faylı göndərin.")
             return
         }
@@ -247,9 +287,14 @@ class StoryBot(private val svc: FollowService) {
         if (!running()) return
         val root = svc.rootInActiveWindow
         if (root != null && isListScreen(root)) { collectStories(0, 0); return }
-        if (tries < 3) { later(2000) { afterFollowers(tries + 1) }; return }
-        if (root != null) dump(root)
-        svc.finish("İzləyici siyahısı açılmadı. Diaqnostika düyməsinə basıb faylı göndərin.")
+        if (tries < 2) { later(2000) { afterFollowers(tries + 1) }; return }
+        if (root != null) {
+            // siyahı açıla bilər, amma tanınmaya bilər: ekranı yaz və yenə də toplamağa cəhd et
+            dumpAs(root, "followers")
+            val u = Screen.users(root, svc.resources.displayMetrics.heightPixels)
+            if (u.all.size >= 2) { log("siyahı zəif tanındı (${u.all.size}), toplama davam edir"); collectStories(0, 0); return }
+        }
+        later(1500) { openFollowers(2) }
     }
 
     private fun followersNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
@@ -268,8 +313,15 @@ class StoryBot(private val svc: FollowService) {
         val root = svc.rootInActiveWindow
         if (root == null) { later(2000) { collectStories(scrolls, noNew) }; return }
         if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
-        val u = Screen.users(root)
-        if (scrolls == 0) dump(root)
+        val u = Screen.users(root, svc.resources.displayMetrics.heightPixels)
+        if (scrolls == 0) { dump(root); dumpAs(root, "list") }
+        if (u.textOnly && scrolls == 0) log("DİQQƏT: storisi olanlar ayrıla bilmir, siyahıdakı hamı sınanacaq")
+        if (u.textOnly) {
+            for (n in u.all) {
+                if (n == skipName || n in inQueue || StoryStore.isDone(n)) continue
+                inQueue.add(n); queue.add(n)
+            }
+        }
 
         var freshAll = 0
         for (n in u.all) if (seenAll.add(n)) freshAll++
@@ -315,6 +367,7 @@ class StoryBot(private val svc: FollowService) {
         beginUser(name)
         emptyFrames = 0
         mismatch = 0
+        confirmTries = 0
         if (!svc.viewUri("https://www.instagram.com/stories/$name/")) {
             svc.finish("Instagram tətbiqi quraşdırılmayıb"); return
         }
@@ -325,9 +378,9 @@ class StoryBot(private val svc: FollowService) {
         if (!running()) return
         val root = svc.rootInActiveWindow
         if (root != null && svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
-        if (root != null && inViewer(root)) { act(); return }
-        if (tries < 2) { later(2500) { firstFrame(tries + 1) }; return }
-        if (root != null) dump(root)
+        if (root != null && (inViewer(root) || hasViewStoryBtn(root))) { act(); return }
+        if (tries < 3) { later(2200) { firstFrame(tries + 1) }; return }
+        if (root != null) { dump(root); dumpAs(root, "stori-acilmadi") }
         log("@$current üçün stori açılmadı")
         endSingleUser()
     }
@@ -379,17 +432,29 @@ class StoryBot(private val svc: FollowService) {
         if (root == null) { later(1500) { act() }; return }
         if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
 
+        val cv = confirmView(root)
+        if (cv == 1) { later(2200) { act() }; return }
+        if (cv == 2) {
+            log("\"View story\" təsdiqi alınmadı, @$current keçilir")
+            dumpAs(root, "interstitial")
+            if (single) { endSingleUser() } else { exitViewer(); later(1500) { act() } }
+            return
+        }
         if (!inViewer(root)) {
             emptyFrames++
-            log("stori ekranı görünmür ($emptyFrames)")
-            if (emptyFrames >= 2) { viewerClosed(root); return }
-            later(1500) { act() }
+            val loading = loadingViewer(root)
+            val limit = if (loading) 6 else 3
+            log("stori ekranı görünmür ($emptyFrames/$limit)")
+            if (emptyFrames == 1) dumpAs(root, "viewer-yox")
+            if (emptyFrames >= limit) { viewerClosed(root); return }
+            later(1800) { act() }
             return
         }
         emptyFrames = 0
+        confirmTries = 0
         frameStart = System.currentTimeMillis()
         framesRun++
-        if (framesRun <= 3) dump(root)
+        if (framesRun <= 3) { dump(root); if (framesRun == 1) dumpAs(root, "viewer") }
 
         val cap = if (StoryStore.maxUsers > 0) StoryStore.maxUsers * 15 else 800
         if (framesRun > cap) {
@@ -474,11 +539,7 @@ class StoryBot(private val svc: FollowService) {
     }
 
     // ---------- bəyənmə ----------
-    private fun likeStep(next: () -> Unit) {
-        if (!running()) return
-        if (!StoryStore.doLike || likeOff || likedUser >= StoryStore.likesPer) { next(); return }
-        val root = svc.rootInActiveWindow
-        if (root == null) { next(); return }
+    private fun findHeart(root: AccessibilityNodeInfo): Pair<AccessibilityNodeInfo?, Boolean> {
         val h = svc.resources.displayMetrics.heightPixels
         val r = Rect()
         var heart: AccessibilityNodeInfo? = null
@@ -488,13 +549,21 @@ class StoryBot(private val svc: FollowService) {
             val t = Screen.norm(n.text)
             val d = Screen.norm(n.contentDescription)
             n.getBoundsInScreen(r)
-            if (r.top < h * 0.45) continue
-            if (t in likedWords || d in likedWords) already = true
-            if ((t in likeWords || d in likeWords) && r.top > heartTop) {
-                heart = n
-                heartTop = r.top
-            }
+            if (r.top < h * 0.60 || r.width() <= 0) continue
+            if (isUnlike(t) || isUnlike(d)) already = true
+            if ((isLike(t) || isLike(d)) && r.top > heartTop) { heart = n; heartTop = r.top }
         }
+        return Pair(heart, already)
+    }
+
+    private var likeAttempt = 0
+
+    private fun likeStep(next: () -> Unit) {
+        if (!running()) return
+        if (!StoryStore.doLike || likeOff || likedUser >= StoryStore.likesPer) { next(); return }
+        val root = svc.rootInActiveWindow
+        if (root == null) { next(); return }
+        val (heart, already) = findHeart(root)
         if (already) {
             likedUser++
             log("stori artıq bəyənilib")
@@ -502,37 +571,44 @@ class StoryBot(private val svc: FollowService) {
             return
         }
         if (heart == null) {
-            actionFail("Ürək (like) düyməsi tapılmadı", root)
+            actionFail("Ürək (like) düyməsi tapılmadı", root, "like-fail")
             likedUser = StoryStore.likesPer
             likeFails++
             if (likeFails >= 3) { likeOff = true; log("like söndürüldü (3 dəfə tapılmadı)") }
             next()
             return
         }
-        svc.clickNode(heart)
-        later(1000) { verifyLike(next) }
+        likeAttempt = 0
+        svc.tapAt(heart)
+        later(1300) { verifyLike(next) }
     }
 
     private fun verifyLike(next: () -> Unit) {
         if (!running()) return
         val root = svc.rootInActiveWindow
-        var unlikeFound = false
-        var likeFound = false
+        var ok = false
+        var heartNow: AccessibilityNodeInfo? = null
         if (root != null) {
-            for (n in Screen.ordered(root)) {
-                val t = Screen.norm(n.text)
-                val d = Screen.norm(n.contentDescription)
-                if (t in likedWords || d in likedWords) unlikeFound = true
-                if (t in likeWords || d in likeWords) likeFound = true
-            }
+            val (h, already) = findHeart(root)
+            ok = already
+            heartNow = h
+        }
+        if (!ok && heartNow != null && likeAttempt == 0) {
+            // jest təsir etmədi: klik əmri ilə bir dəfə də cəhd et
+            likeAttempt++
+            log("like jesti təsdiqlənmədi, klik əmri sınanır")
+            svc.clickNode(heartNow)
+            later(1300) { verifyLike(next) }
+            return
         }
         likedUser++
-        if (unlikeFound || !likeFound) {
+        // Düymə adı dəyişməyibsə də (bəzi versiyalarda), ürək artıq yoxdursa say
+        if (ok) {
             StoryStore.bump(current, "like")
             likeFails = 0
             log("stori bəyənildi")
         } else {
-            actionFail("Like təsdiqlənmədi (düymənin adı dəyişmədi)", root)
+            actionFail("Like təsdiqlənmədi (düymənin adı dəyişmədi)", root, "like-fail")
             likeFails++
             if (likeFails >= 3) { likeOff = true; log("like söndürüldü (3 dəfə təsdiqlənmədi)") }
         }
@@ -550,7 +626,7 @@ class StoryBot(private val svc: FollowService) {
         if (root == null) { next(); return }
         val comp = findComposer(root)
         if (comp == null) {
-            actionFail("Şərh (mesaj) sahəsi tapılmadı", root)
+            actionFail("Şərh (mesaj) sahəsi tapılmadı", root, "comment-fail")
             commentedUser = StoryStore.commentsPer
             next()
             return
@@ -558,28 +634,51 @@ class StoryBot(private val svc: FollowService) {
         var phrase = phrases.random()
         if (phrases.size > 1 && phrase == lastPhrase) phrase = phrases.filter { it != lastPhrase }.random()
         lastPhrase = phrase
-        svc.clickNode(comp)
-        comp.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-        if (!comp.isClickable) svc.tapAt(comp)
-        later(1500) { typeComment(phrase, next, 0) }
+        svc.tapAt(comp)
+        later(1800) { typeComment(phrase, next, 0, comp) }
     }
 
-    private fun typeComment(phrase: String, next: () -> Unit, tries: Int) {
+    private fun findInput(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        Screen.findEditText(root)?.let { return it }
+        try {
+            root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { if (it.isEditable) return it }
+        } catch (e: Exception) { }
+        for (n in Screen.ordered(root)) if (n.isEditable) return n
+        return null
+    }
+
+    private fun typeComment(phrase: String, next: () -> Unit, tries: Int, comp: AccessibilityNodeInfo) {
         if (!running()) return
         val root = svc.rootInActiveWindow
-        val et = root?.let { Screen.findEditText(it) }
+        val et = root?.let { findInput(it) }
         if (et == null) {
-            if (tries < 2) { later(1000) { typeComment(phrase, next, tries + 1) }; return }
-            actionFail("Şərh yazı sahəsi açılmadı", root)
+            if (tries == 0) {
+                if (root != null) dumpAs(root, "comment-open")
+                try { comp.refresh() } catch (e: Exception) { }
+                svc.clickNode(comp)
+                later(1600) { typeComment(phrase, next, 1, comp) }
+                return
+            }
+            if (tries == 1) { later(1200) { typeComment(phrase, next, 2, comp) }; return }
+            actionFail("Şərh yazı sahəsi açılmadı", root, "comment-fail")
             commentedUser = StoryStore.commentsPer
             closeKeyboard()
             later(900) { next() }
             return
         }
+        et.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val args = Bundle()
         args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, phrase)
-        if (!et.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
-            actionFail("Mətn yazıla bilmədi", root)
+        var ok = et.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        if (!ok) {
+            try {
+                val cm = svc.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("c", phrase))
+                ok = et.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            } catch (e: Exception) { }
+        }
+        if (!ok) {
+            actionFail("Mətn yazıla bilmədi", root, "comment-fail")
             commentedUser = StoryStore.commentsPer
             closeKeyboard()
             later(900) { next() }
@@ -591,17 +690,17 @@ class StoryBot(private val svc: FollowService) {
     private fun sendComment(phrase: String, next: () -> Unit) {
         if (!running()) return
         val root = svc.rootInActiveWindow
-        val et = root?.let { Screen.findEditText(it) }
+        val et = root?.let { findInput(it) }
         val send = if (root != null && et != null) findSend(root, et) else null
         var sent = false
         if (send != null) {
-            svc.clickNode(send)
+            svc.tapAt(send)
             sent = true
         } else if (et != null && android.os.Build.VERSION.SDK_INT >= 30) {
             sent = et.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
         }
         if (!sent) {
-            actionFail("Göndər düyməsi tapılmadı", root)
+            actionFail("Göndər düyməsi tapılmadı", root, "comment-fail")
             commentedUser = StoryStore.commentsPer
             closeKeyboard()
             later(900) { next() }
@@ -613,7 +712,7 @@ class StoryBot(private val svc: FollowService) {
     private fun verifyComment(phrase: String, next: () -> Unit) {
         if (!running()) return
         val root = svc.rootInActiveWindow
-        val et = root?.let { Screen.findEditText(it) }
+        val et = root?.let { findInput(it) }
         val txt = et?.text?.toString()?.trim() ?: ""
         commentedUser++
         if (et == null || txt != phrase) {
@@ -621,37 +720,48 @@ class StoryBot(private val svc: FollowService) {
             StoryStore.bump(current, "comment")
             log("şərh göndərildi: $phrase")
         } else {
-            actionFail("Şərh göndərilmədi (yazı sahədə qaldı)", root)
+            actionFail("Şərh göndərilmədi (yazı sahədə qaldı)", root, "comment-fail")
         }
         closeKeyboard()
         later(1200) { next() }
     }
 
+    /** Stori altındakı "Send message" düyməsi (EditText deyil, tıklanan Button). */
     private fun findComposer(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val h = svc.resources.displayMetrics.heightPixels
+        val r = Rect()
         val ns = Screen.ordered(root)
         for (n in ns) if ((n.className?.toString() ?: "").contains("EditText")) return n
+        var best: AccessibilityNodeInfo? = null
+        var bestScore = -1
         for (n in ns) {
-            if (isComposerText(Screen.norm(n.text)) || isComposerText(Screen.norm(n.contentDescription)) ||
-                isComposerText(Screen.norm(n.hintText))
-            ) return n
+            n.getBoundsInScreen(r)
+            if (r.top < h * 0.6 || r.width() <= 0) continue
+            val t = Screen.norm(n.text); val d = Screen.norm(n.contentDescription); val hint = Screen.norm(n.hintText)
+            if (!(isComposerText(t) || isComposerText(d) || isComposerText(hint))) continue
+            val score = r.width() + (if (n.isClickable) 100000 else 0)
+            if (score > bestScore) { bestScore = score; best = n }
         }
-        return null
+        return best
     }
 
-    /** "Göndər" düyməsi: yazı sahəsi ilə eyni sətirdə olan düymə (paylaş/send ikonu ilə qarışmasın). */
+    /** "Göndər" düyməsi: yazı sahəsi ilə eyni sətirdə, sağ tərəfdə (mesaj/paylaş ikonu ilə qarışmasın). */
     private fun findSend(root: AccessibilityNodeInfo, et: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         val er = Rect()
         et.getBoundsInScreen(er)
+        val w = svc.resources.displayMetrics.widthPixels
         val r = Rect()
         var best: AccessibilityNodeInfo? = null
         var bestDy = Int.MAX_VALUE
         for (n in Screen.ordered(root)) {
             val t = Screen.norm(n.text)
             val d = Screen.norm(n.contentDescription)
-            if (t !in sendWords && d !in sendWords) continue
+            val sendish = t in sendWords || d in sendWords || d.startsWith("send ") && !isComposerText(d) && d != "send message or reaction"
+            if (!sendish) continue
             n.getBoundsInScreen(r)
+            if (r.centerX() < w * 0.5 || r.width() <= 0) continue
             val dy = Math.abs(r.centerY() - er.centerY())
-            if (dy > 250) continue
+            if (dy > 300) continue
             val score = if (t in sendWords) dy else dy + 100
             if (score < bestDy) { bestDy = score; best = n }
         }
@@ -675,12 +785,53 @@ class StoryBot(private val svc: FollowService) {
             if (t in navWords || d in navWords) nav++
             if (t in listTitles) return false
             if (isComposerText(t) || isComposerText(d) || isComposerText(Screen.norm(n.hintText))) viewer = true
-            if (!viewer && (t in likeWords || d in likeWords || t in likedWords || d in likedWords)) {
+            if (!viewer && (isLike(t) || isLike(d) || isUnlike(t) || isUnlike(d))) {
                 n.getBoundsInScreen(r)
                 if (r.top > h * 0.6) viewer = true
             }
+            if (!viewer && headerRe.containsMatchIn(d)) {
+                n.getBoundsInScreen(r)
+                if (r.top < h * 0.22) viewer = true
+            }
         }
         return viewer && nav < 2
+    }
+
+    private fun hasViewStoryBtn(root: AccessibilityNodeInfo): Boolean =
+        Screen.ordered(root).any {
+            val t = Screen.norm(it.text); val d = Screen.norm(it.contentDescription)
+            t == "view story" || d == "view story" || t == "storiyə bax" || t == "посмотреть историю"
+        }
+
+    /** "View as X? [View story]" aralıq ekranı: 0 = yoxdur, 1 = basıldı, 2 = təsdiqlənmədi. */
+    private fun confirmView(root: AccessibilityNodeInfo): Int {
+        val btn = Screen.ordered(root).firstOrNull {
+            val t = Screen.norm(it.text); val d = Screen.norm(it.contentDescription)
+            t == "view story" || d == "view story" || t == "storiyə bax" || t == "посмотреть историю"
+        } ?: return 0
+        if (confirmTries >= 4) return 2
+        confirmTries++
+        log("\"View story\" təsdiq ekranı, basılır ($confirmTries)")
+        if (confirmTries == 1) dumpAs(root, "interstitial")
+        // mətn düyməsi tıklanmırsa, tıklanan ata elementi ya da jest
+        if (confirmTries % 2 == 1) svc.tapAt(btn) else {
+            var n: AccessibilityNodeInfo? = btn
+            var k = 0
+            while (n != null && !n.isClickable && k < 4) { n = n.parent; k++ }
+            svc.clickNode(n ?: btn)
+        }
+        return 1
+    }
+
+    private fun loadingViewer(root: AccessibilityNodeInfo): Boolean {
+        var pager = false
+        var nav = 0
+        for (n in Screen.ordered(root)) {
+            if ((n.className?.toString() ?: "").contains("ViewPager")) pager = true
+            val t = Screen.norm(n.text); val d = Screen.norm(n.contentDescription)
+            if (t in navWords || d in navWords) nav++
+        }
+        return pager && nav < 2
     }
 
     private fun isAd(root: AccessibilityNodeInfo): Boolean {
