@@ -247,20 +247,40 @@ class StoryBot(private val svc: FollowService) {
             d == "home" || d == "ana səhifə" || d == "главная"
         }
 
+    private val ringIdxRe = Regex("(\\d+)\\s+of\\s+(\\d+)")
+
+    /**
+     * Ana səhifə stori sırası: 1-ci halqa sizin öz storinizdir (indeks 0), ondan sonrakılar izlədiklərinizdir.
+     * Birinci baxılmamış (unseen) başqa halqa seçilir.
+     */
     private fun trayRing(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         val h = svc.resources.displayMetrics.heightPixels
         val r = Rect()
-        var fallback: AccessibilityNodeInfo? = null
+        class C(val n: AccessibilityNodeInfo, val idx: Int, val left: Int, val unseen: Boolean)
+        val cs = ArrayList<C>()
+        val seenNames = HashSet<String>()
         for (n in Screen.ordered(root)) {
             val d = Screen.norm(n.contentDescription)
             if (d.isEmpty() || !(d.contains("story") || d.contains("hekayə"))) continue
-            n.getBoundsInScreen(r)
-            if (r.top > h * 0.30 || r.width() <= 0) continue
             if (d.startsWith("your story") || d.contains("add to story") || d.contains("create story")) continue
-            if (d.contains("unseen") || d.contains("not seen") || d.contains("new story")) return n
-            if (fallback == null && !d.contains("seen") && !d.contains("viewed")) fallback = n
+            n.getBoundsInScreen(r)
+            if (r.top > h * 0.30 || r.width() <= 0 || r.bottom <= 0) continue
+            if (!n.isClickable) continue
+            val m = ringIdxRe.find(d)
+            val idx = m?.groupValues?.get(1)?.toIntOrNull() ?: -1
+            val unseen = d.contains("unseen") || d.contains("not seen") || d.contains("new story")
+            if (!seenNames.add(d)) continue
+            cs.add(C(n, idx, r.left, unseen))
         }
-        return fallback
+        if (cs.isEmpty()) return null
+        cs.sortBy { it.left }
+        val withIdx = cs.filter { it.idx >= 0 }
+        if (withIdx.isNotEmpty()) {
+            // idx 0 = öz storiniz, atlanır
+            return withIdx.filter { it.idx >= 1 && it.unseen }.minByOrNull { it.idx }?.n
+        }
+        // indeks oxunmursa: soldan 2-ci halqa (1-ci öz storiniz)
+        return cs.drop(1).firstOrNull { it.unseen }?.n
     }
 
     // ---------- mənbə 2: rəqibin izləyiciləri ----------
@@ -618,12 +638,10 @@ class StoryBot(private val svc: FollowService) {
             ok = already
             heartNow = h
         }
-        if (!ok && heartNow != null && likeAttempt == 0) {
-            // jest təsir etmədi: klik əmri ilə bir dəfə də cəhd et
+        if (!ok && likeAttempt < 2) {
+            // TƏKRAR BASMA: ikinci basış bəyənməni geri çəkir. Yalnız gözləyib yenidən yoxlayırıq.
             likeAttempt++
-            log("like jesti təsdiqlənmədi, klik əmri sınanır")
-            svc.clickNode(heartNow)
-            later(1300) { verifyLike(next) }
+            later(1200) { verifyLike(next) }
             return
         }
         likedUser++
@@ -709,46 +727,84 @@ class StoryBot(private val svc: FollowService) {
             later(900) { next() }
             return
         }
-        later(1100) { sendComment(phrase, next) }
+        later(1100) { sendComment(phrase, next, 0) }
     }
 
-    private fun sendComment(phrase: String, next: () -> Unit) {
+    private fun sendComment(phrase: String, next: () -> Unit, attempt: Int = 0) {
         if (!running()) return
         val root = svc.rootInActiveWindow
         val et = root?.let { findInput(it) }
-        val send = if (root != null && et != null) findSend(root, et) else null
-        var sent = false
-        if (send != null) {
-            svc.tapAt(send)
-            sent = true
-        } else if (et != null && android.os.Build.VERSION.SDK_INT >= 30) {
-            sent = et.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
-        }
-        if (!sent) {
-            actionFail("Göndər düyməsi tapılmadı", root, "comment-fail")
-            commentedUser = StoryStore.commentsPer
-            closeKeyboard()
-            later(900) { next() }
+        if (et == null) {
+            // sahə yoxdur: ya göndərilib, ya ekran dəyişib
+            later(300) { verifyComment(phrase, next) }
             return
         }
-        later(2000) { verifyComment(phrase, next) }
+        if (attempt == 0) dumpAs(root, "comment-typed")
+        var did = false
+        when (attempt) {
+            0 -> {
+                val send = findSend(root, et)
+                if (send != null) { log("Göndər düyməsi tapıldı"); svc.tapAt(send); did = true }
+            }
+            1 -> {
+                val rb = rowButton(root, et)
+                if (rb != null) { log("sətirdəki sağ düymə basılır"); svc.tapAt(rb); did = true }
+            }
+            2 -> {
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    did = et.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+                    log("klaviatura Enter: $did")
+                }
+            }
+            3 -> {
+                val r = Rect(); et.getBoundsInScreen(r)
+                val dm = svc.resources.displayMetrics
+                svc.tapFraction((r.right - 60f) / dm.widthPixels, r.centerY().toFloat() / dm.heightPixels)
+                log("sahənin sağ kənarına toxunuldu")
+                did = true
+            }
+        }
+        later(if (did) 1800L else 200L) { verifySend(phrase, next, attempt) }
     }
 
-    private fun verifyComment(phrase: String, next: () -> Unit) {
+    private fun verifySend(phrase: String, next: () -> Unit, attempt: Int) {
         if (!running()) return
         val root = svc.rootInActiveWindow
         val et = root?.let { findInput(it) }
         val txt = et?.text?.toString()?.trim() ?: ""
-        commentedUser++
-        if (et == null || txt != phrase) {
-            commentsRun++
-            StoryStore.bump(current, "comment")
-            log("şərh göndərildi: $phrase")
-        } else {
-            actionFail("Şərh göndərilmədi (yazı sahədə qaldı)", root, "comment-fail")
-        }
+        val still = et != null && txt == phrase
+        if (!still) { verifyComment(phrase, next); return }
+        if (attempt < 3) { sendComment(phrase, next, attempt + 1); return }
+        actionFail("Göndər düyməsi tapılmadı / mesaj göndərilmədi", root, "comment-fail")
+        clearInput(et)
+        commentedUser = StoryStore.commentsPer
         closeKeyboard()
-        later(1200) { next() }
+        later(900) { next() }
+    }
+
+    private fun clearInput(et: AccessibilityNodeInfo?) {
+        if (et == null) return
+        val a = Bundle()
+        a.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "")
+        et.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, a)
+    }
+
+    /** Yazı sahəsi ilə eyni sətirdə, ondan sağda olan ən sağ kiçik klik edilən element. */
+    private fun rowButton(root: AccessibilityNodeInfo, et: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val er = Rect(); et.getBoundsInScreen(er)
+        val w = svc.resources.displayMetrics.widthPixels
+        val r = Rect()
+        var best: AccessibilityNodeInfo? = null
+        var bx = -1
+        for (n in Screen.ordered(root)) {
+            if (!n.isClickable || n == et) continue
+            n.getBoundsInScreen(r)
+            if (r.width() <= 0 || r.width() > w * 0.3) continue
+            if (Math.abs(r.centerY() - er.centerY()) > 160) continue
+            if (r.centerX() < er.centerX()) continue
+            if (r.centerX() > bx) { bx = r.centerX(); best = n }
+        }
+        return best
     }
 
     /** Stori altındakı "Send message" düyməsi (EditText deyil, tıklanan Button). */
@@ -781,7 +837,8 @@ class StoryBot(private val svc: FollowService) {
         for (n in Screen.ordered(root)) {
             val t = Screen.norm(n.text)
             val d = Screen.norm(n.contentDescription)
-            val sendish = t in sendWords || d in sendWords || d.startsWith("send ") && !isComposerText(d) && d != "send message or reaction"
+            val sendish = !isComposerText(t) && !isComposerText(d) &&
+                (t in sendWords || d in sendWords || d.startsWith("send") || d.startsWith("göndər") || t == "post" || t == "paylaş")
             if (!sendish) continue
             n.getBoundsInScreen(r)
             if (r.centerX() < w * 0.5 || r.width() <= 0) continue
