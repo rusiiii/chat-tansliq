@@ -19,6 +19,7 @@ object Store {
     val profiles = ArrayList<Profile>()
 
     @Volatile var state = "idle" // idle | running | paused
+    @Volatile var mode = "follow" // follow | story
     @Volatile var statusText = "Hazırdır"
     @Volatile var nextAt = 0L
     @Volatile var current: String? = null

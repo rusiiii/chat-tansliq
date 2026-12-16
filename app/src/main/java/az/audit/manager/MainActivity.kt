@@ -29,9 +29,17 @@ class MainActivity : Activity() {
 
     private val h = Handler(Looper.getMainLooper())
     private var shownVersion = -1
+    private var shownStoryVersion = -1
     private lateinit var adapter: ProfileAdapter
+    private lateinit var storyAdapter: StoryAdapter
 
     private lateinit var banner: TextView
+    private lateinit var secFollow: View
+    private lateinit var secStory: View
+    private lateinit var tabFollow: Button
+    private lateinit var tabStory: Button
+
+    // follow
     private lateinit var tvStatus: TextView
     private lateinit var tvTotal: TextView
     private lateinit var tvDone: TextView
@@ -39,6 +47,27 @@ class MainActivity : Activity() {
     private lateinit var tvOk: TextView
     private lateinit var tvFail: TextView
     private lateinit var tvLast: TextView
+
+    // stori
+    private lateinit var tvSStatus: TextView
+    private lateinit var tvSUsers: TextView
+    private lateinit var tvSSeen: TextView
+    private lateinit var tvSLikes: TextView
+    private lateinit var tvSComments: TextView
+    private lateinit var tvSFail: TextView
+    private lateinit var rgSource: RadioGroup
+    private lateinit var etCompetitor: EditText
+    private lateinit var etStoryPost: EditText
+    private lateinit var cbLike: CheckBox
+    private lateinit var etLikes: EditText
+    private lateinit var cbComment: CheckBox
+    private lateinit var etComments: EditText
+    private lateinit var etCommentsPer: EditText
+    private lateinit var etMaxUsers: EditText
+    private lateinit var etWatch: EditText
+    private lateinit var etDelayMin: EditText
+    private lateinit var etDelayMax: EditText
+    private lateinit var etMaxComments: EditText
 
     private val tick = object : Runnable {
         override fun run() {
@@ -50,9 +79,34 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Store.init(this)
+        StoryStore.init(this)
         setContentView(R.layout.activity_main)
 
         banner = findViewById(R.id.banner)
+        secFollow = findViewById(R.id.secFollow)
+        secStory = findViewById(R.id.secStory)
+        tabFollow = findViewById(R.id.tabFollow)
+        tabStory = findViewById(R.id.tabStory)
+        banner.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        tabFollow.setOnClickListener { showTab("follow") }
+        tabStory.setOnClickListener { showTab("story") }
+
+        bindFollow()
+        bindStory()
+        showTab(StoryStore.tab)
+    }
+
+    private fun showTab(t: String) {
+        StoryStore.tab = t
+        val story = t == "story"
+        secFollow.visibility = if (story) View.GONE else View.VISIBLE
+        secStory.visibility = if (story) View.VISIBLE else View.GONE
+        tabFollow.setBackgroundResource(if (story) R.drawable.bg_card else R.drawable.bg_purple)
+        tabStory.setBackgroundResource(if (story) R.drawable.bg_purple else R.drawable.bg_card)
+    }
+
+    // ================= FOLLOW =================
+    private fun bindFollow() {
         tvStatus = findViewById(R.id.tvStatus)
         tvTotal = findViewById(R.id.tvTotal)
         tvDone = findViewById(R.id.tvDone)
@@ -64,12 +118,11 @@ class MainActivity : Activity() {
         adapter = ProfileAdapter()
         findViewById<ListView>(R.id.list).adapter = adapter
 
-        banner.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-
         findViewById<Button>(R.id.btnStart).setOnClickListener { startPressed() }
-        findViewById<Button>(R.id.btnStop).setOnClickListener { service()?.stopAll() ?: toast("Xidmət işləmir") }
+        findViewById<Button>(R.id.btnStop).setOnClickListener { stopPressed() }
         findViewById<Button>(R.id.btnPause).setOnClickListener { service()?.pause() ?: toast("Xidmət işləmir") }
         findViewById<Button>(R.id.btnResume).setOnClickListener { service()?.resume() ?: toast("Xidmət işləmir") }
+
         val et = findViewById<EditText>(R.id.etPost)
         et.setText(Store.lastLink)
         val rg = findViewById<RadioGroup>(R.id.rgGender)
@@ -93,26 +146,7 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnSettings).setOnClickListener { showSettings() }
         findViewById<Button>(R.id.btnExport).setOnClickListener { exportFile() }
         findViewById<Button>(R.id.btnClear).setOnClickListener { clearMenu() }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        h.post(tick)
-    }
-
-    override fun onPause() {
-        super.onPause()
-        h.removeCallbacks(tick)
-    }
-
-    private fun service(): FollowService? = FollowService.instance
-
-    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
-
-    private fun accessibilityOn(): Boolean {
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
-        return enabled.contains("$packageName/${FollowService::class.java.name}") ||
-            enabled.contains("$packageName/.FollowService")
+        findViewById<Button>(R.id.btnDiag).setOnClickListener { exportDiag("follow", 3) }
     }
 
     private fun startPressed() {
@@ -132,28 +166,176 @@ class MainActivity : Activity() {
         if (!s.startFromPost(link)) toast("Link tanınmadı. Nümunə: instagram.com/p/XXXXXXX/")
     }
 
-    // ---------- UI yeniləmə ----------
+    // ================= STORİ =================
+    private fun bindStory() {
+        tvSStatus = findViewById(R.id.tvSStatus)
+        tvSUsers = findViewById(R.id.tvSUsers)
+        tvSSeen = findViewById(R.id.tvSSeen)
+        tvSLikes = findViewById(R.id.tvSLikes)
+        tvSComments = findViewById(R.id.tvSComments)
+        tvSFail = findViewById(R.id.tvSFail)
+        rgSource = findViewById(R.id.rgSource)
+        etCompetitor = findViewById(R.id.etCompetitor)
+        etStoryPost = findViewById(R.id.etStoryPost)
+        cbLike = findViewById(R.id.cbLike)
+        etLikes = findViewById(R.id.etLikes)
+        cbComment = findViewById(R.id.cbComment)
+        etComments = findViewById(R.id.etComments)
+        etCommentsPer = findViewById(R.id.etCommentsPer)
+        etMaxUsers = findViewById(R.id.etMaxUsers)
+        etWatch = findViewById(R.id.etWatch)
+        etDelayMin = findViewById(R.id.etDelayMin)
+        etDelayMax = findViewById(R.id.etDelayMax)
+        etMaxComments = findViewById(R.id.etMaxComments)
+
+        storyAdapter = StoryAdapter()
+        findViewById<ListView>(R.id.lvStory).adapter = storyAdapter
+
+        rgSource.check(
+            when (StoryStore.source) {
+                "competitor" -> R.id.rbSrcCompetitor
+                "post" -> R.id.rbSrcPost
+                else -> R.id.rbSrcFollowing
+            }
+        )
+        etCompetitor.setText(StoryStore.competitor)
+        etStoryPost.setText(StoryStore.postLink)
+        cbLike.isChecked = StoryStore.doLike
+        etLikes.setText(StoryStore.likesPer.toString())
+        cbComment.isChecked = StoryStore.doComment
+        etComments.setText(StoryStore.comments)
+        etCommentsPer.setText(StoryStore.commentsPer.toString())
+        etMaxUsers.setText(StoryStore.maxUsers.toString())
+        etWatch.setText(StoryStore.watchSec.toString())
+        etDelayMin.setText(StoryStore.minDelay.toString())
+        etDelayMax.setText(StoryStore.maxDelay.toString())
+        etMaxComments.setText(StoryStore.maxCommentsRun.toString())
+
+        updateSourceFields()
+        rgSource.setOnCheckedChangeListener { _, _ -> updateSourceFields() }
+
+        findViewById<Button>(R.id.btnSStart).setOnClickListener { storyStartPressed() }
+        findViewById<Button>(R.id.btnSStop).setOnClickListener { stopPressed() }
+        findViewById<Button>(R.id.btnSPause).setOnClickListener { service()?.pause() ?: toast("Xidmət işləmir") }
+        findViewById<Button>(R.id.btnSResume).setOnClickListener { service()?.resume() ?: toast("Xidmət işləmir") }
+        findViewById<Button>(R.id.btnSExport).setOnClickListener { exportStories() }
+        findViewById<Button>(R.id.btnSClear).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setMessage("Stori siyahısı və nəticələri silinsin?")
+                .setPositiveButton("Bəli") { _, _ -> StoryStore.clear() }
+                .setNegativeButton("Xeyr", null)
+                .show()
+        }
+        findViewById<Button>(R.id.btnSDiag).setOnClickListener { saveStoryFields(); exportDiag("story", 4) }
+    }
+
+    private fun updateSourceFields() {
+        etCompetitor.visibility = if (rgSource.checkedRadioButtonId == R.id.rbSrcCompetitor) View.VISIBLE else View.GONE
+        etStoryPost.visibility = if (rgSource.checkedRadioButtonId == R.id.rbSrcPost) View.VISIBLE else View.GONE
+    }
+
+    private fun intOf(e: EditText, d: Int): Int = e.text.toString().trim().toIntOrNull() ?: d
+
+    private fun saveStoryFields() {
+        StoryStore.source = when (rgSource.checkedRadioButtonId) {
+            R.id.rbSrcCompetitor -> "competitor"
+            R.id.rbSrcPost -> "post"
+            else -> "following"
+        }
+        StoryStore.competitor = etCompetitor.text.toString().trim()
+        StoryStore.postLink = etStoryPost.text.toString().trim()
+        StoryStore.doLike = cbLike.isChecked
+        StoryStore.likesPer = intOf(etLikes, 2).coerceIn(0, 100)
+        StoryStore.doComment = cbComment.isChecked
+        StoryStore.comments = etComments.text.toString()
+        StoryStore.commentsPer = intOf(etCommentsPer, 1).coerceIn(0, 20)
+        StoryStore.maxUsers = intOf(etMaxUsers, 20).coerceAtLeast(0)
+        StoryStore.watchSec = intOf(etWatch, 4).coerceIn(1, 60)
+        val mn = intOf(etDelayMin, 5).coerceAtLeast(2)
+        StoryStore.minDelay = mn
+        StoryStore.maxDelay = maxOf(mn, intOf(etDelayMax, 12))
+        StoryStore.maxCommentsRun = intOf(etMaxComments, 15).coerceAtLeast(0)
+    }
+
+    private fun storyStartPressed() {
+        if (!accessibilityOn()) {
+            toast("Əvvəlcə Giriş xidmətini aktiv edin")
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        val s = service()
+        if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
+        if (Store.state == "paused") { s.resume(); return }
+        if (Store.state == "running") { toast("Artıq işləyir"); return }
+        saveStoryFields()
+        val err = s.startStories()
+        if (err != null) toast(err)
+    }
+
+    // ================= ümumi =================
+    override fun onResume() {
+        super.onResume()
+        h.post(tick)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        h.removeCallbacks(tick)
+        saveStoryFields()
+    }
+
+    private fun service(): FollowService? = FollowService.instance
+
+    private fun stopPressed() {
+        val s = service()
+        if (s == null) { toast("Xidmət işləmir"); return }
+        s.stopAll()
+        StoryStore.save()
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+
+    private fun accessibilityOn(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+        return enabled.contains("$packageName/${FollowService::class.java.name}") ||
+            enabled.contains("$packageName/.FollowService")
+    }
+
     private fun refresh() {
         banner.visibility = if (accessibilityOn()) View.GONE else View.VISIBLE
-        tvTotal.text = "${Store.total}\nÜmumi"
-        tvDone.text = "${Store.processed}\nİşlənmiş"
-        tvLeft.text = "${Store.left}\nQalan"
-        tvOk.text = "${Store.okCount}\nUğurlu"
-        tvFail.text = "${Store.failCount}\nUğursuz"
 
         var st = Store.statusText
         if (Store.state == "running" && Store.nextAt > 0) {
             val sec = ((Store.nextAt - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
             st += " · ${sec} san"
         }
-        tvStatus.text = "$st   (bu gün: ${Store.dailyCount()}/${Store.dailyLimit})"
-        val sk = Store.profiles.count { it.status == Store.SKIP }
-        if (sk > 0) tvStatus.text = "${tvStatus.text}  · keçilən: $sk"
-        tvLast.text = if (Store.last.isNotEmpty()) "Sonuncu işlənmiş: @${Store.last}" else ""
 
+        // follow
+        tvTotal.text = "${Store.total}\nÜmumi"
+        tvDone.text = "${Store.processed}\nİşlənmiş"
+        tvLeft.text = "${Store.left}\nQalan"
+        tvOk.text = "${Store.okCount}\nUğurlu"
+        tvFail.text = "${Store.failCount}\nUğursuz"
+        var fs = "$st   (bu gün: ${Store.dailyCount()}/${Store.dailyLimit})"
+        val sk = Store.profiles.count { it.status == Store.SKIP }
+        if (sk > 0) fs += "  · keçilən: $sk"
+        tvStatus.text = if (Store.mode == "follow" || Store.state == "idle") fs else "Stori bölməsi işləyir"
+        tvLast.text = if (Store.last.isNotEmpty()) "Sonuncu işlənmiş: @${Store.last}" else ""
         if (shownVersion != Store.version) {
             shownVersion = Store.version
             adapter.notifyDataSetChanged()
+        }
+
+        // stori
+        tvSStatus.text = if (Store.mode == "story" || Store.state == "idle") st else "Follow bölməsi işləyir"
+        tvSUsers.text = "${StoryStore.doneCount}/${StoryStore.users}\nİstifadəçi"
+        tvSSeen.text = "${StoryStore.seenTotal}\nBaxılan stori"
+        tvSLikes.text = "${StoryStore.likedTotal}\nBəyənmə"
+        tvSComments.text = "${StoryStore.commentedTotal}\nŞərh"
+        tvSFail.text = "${StoryStore.actionFails + StoryStore.failCount}\nProblem"
+        if (shownStoryVersion != StoryStore.version) {
+            shownStoryVersion = StoryStore.version
+            storyAdapter.notifyDataSetChanged()
         }
     }
 
@@ -173,15 +355,56 @@ class MainActivity : Activity() {
         }
     }
 
-    // ---------- nəticələrin ixracı ----------
+    inner class StoryAdapter :
+        ArrayAdapter<StoryStore.Target>(this@MainActivity, android.R.layout.simple_list_item_1, StoryStore.targets) {
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val v = super.getView(position, convertView, parent) as TextView
+            val t = StoryStore.targets[position]
+            v.textSize = 14f
+            when (t.status) {
+                StoryStore.DONE -> { v.text = "✅ @${t.name} — ${t.note}"; v.setTextColor(Color.WHITE) }
+                StoryStore.FAIL -> { v.text = "❌ @${t.name} — ${t.note}"; v.setTextColor(Color.parseColor("#B79CFF")) }
+                StoryStore.SKIP -> { v.text = "➖ @${t.name} — ${t.note}"; v.setTextColor(Color.parseColor("#8A8A99")) }
+                else -> { v.text = "⏳ @${t.name}"; v.setTextColor(Color.parseColor("#D0D0DC")) }
+            }
+            return v
+        }
+    }
+
+    // ================= ixrac və diaqnostika =================
+    private fun stamp() = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+
     private fun exportFile() {
         if (Store.total == 0) { toast("İxrac üçün məlumat yoxdur"); return }
         val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
         i.addCategory(Intent.CATEGORY_OPENABLE)
         i.type = "text/csv"
-        val d = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-        i.putExtra(Intent.EXTRA_TITLE, "natice_$d.csv")
+        i.putExtra(Intent.EXTRA_TITLE, "follow_natice_${stamp()}.csv")
         startActivityForResult(i, 2)
+    }
+
+    private fun exportStories() {
+        if (StoryStore.users == 0) { toast("İxrac üçün məlumat yoxdur"); return }
+        val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "text/csv"
+        i.putExtra(Intent.EXTRA_TITLE, "stori_natice_${stamp()}.csv")
+        startActivityForResult(i, 5)
+    }
+
+    private fun exportDiag(section: String, code: Int) {
+        val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "text/plain"
+        i.putExtra(Intent.EXTRA_TITLE, "diaqnostika_${section}_${stamp()}.txt")
+        startActivityForResult(i, code)
+    }
+
+    private fun writeTo(uri: android.net.Uri, text: String, bom: Boolean = false) {
+        contentResolver.openOutputStream(uri)?.use {
+            if (bom) it.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
+            it.write(text.toByteArray(Charsets.UTF_8))
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -189,56 +412,64 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data
         if (resultCode != RESULT_OK || uri == null) return
-        if (requestCode == 3) {
-            try {
-                val f = java.io.File(filesDir, "dump.txt")
-                val txt = if (f.exists()) f.readText() else "Diaqnostika faylı hələ yaranmayıb."
-                contentResolver.openOutputStream(uri)?.use { it.write(txt.toByteArray(Charsets.UTF_8)) }
-                toast("Diaqnostika faylı saxlanıldı")
-            } catch (e: Exception) {
-                toast("Fayl yazılmadı: ${e.message}")
-            }
-            return
-        }
-        if (requestCode == 2) {
-            try {
-                val sb = StringBuilder("istifadəçi,status,qeyd\n")
-                for (p in Store.profiles) {
-                    val s = when (p.status) {
-                        Store.OK -> "uğurlu"
-                        Store.FAIL -> "uğursuz"
-                        Store.SKIP -> "keçildi"
-                        else -> "gözləyir"
+        try {
+            when (requestCode) {
+                3 -> {
+                    val sum = "profil=${Store.total}, uğurlu=${Store.okCount}, uğursuz=${Store.failCount}, " +
+                        "keçilən=${Store.profiles.count { it.status == Store.SKIP }}, cins=${Store.gender}, " +
+                        "açıq=${Store.allowOpen}, qapalı=${Store.allowPrivate}"
+                    writeTo(uri, DiagLog.report("follow", Store.statusText, sum))
+                    toast("Diaqnostika faylı saxlanıldı")
+                }
+                4 -> {
+                    val sum = "mənbə=${StoryStore.source}, istifadəçi=${StoryStore.users}, " +
+                        "baxılan=${StoryStore.seenTotal}, bəyənmə=${StoryStore.likedTotal}, " +
+                        "şərh=${StoryStore.commentedTotal}, problem=${StoryStore.actionFails}"
+                    writeTo(uri, DiagLog.report("story", Store.statusText, sum))
+                    toast("Diaqnostika faylı saxlanıldı")
+                }
+                2 -> {
+                    val sb = StringBuilder("istifadəçi,status,qeyd\n")
+                    for (p in Store.profiles) {
+                        val s = when (p.status) {
+                            Store.OK -> "uğurlu"
+                            Store.FAIL -> "uğursuz"
+                            Store.SKIP -> "keçildi"
+                            else -> "gözləyir"
+                        }
+                        sb.append(p.name).append(',').append(s).append(',')
+                            .append('"').append(p.note.replace("\"", "\"\"")).append("\"\n")
                     }
-                    sb.append(p.name).append(',').append(s).append(',')
-                        .append('"').append(p.note.replace("\"", "\"\"")).append("\"\n")
+                    writeTo(uri, sb.toString(), true)
+                    toast("Nəticələr ixrac edildi (Excel-də açılır)")
                 }
-                contentResolver.openOutputStream(uri)?.use {
-                    it.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
-                    it.write(sb.toString().toByteArray(Charsets.UTF_8))
+                5 -> {
+                    val sb = StringBuilder("istifadəçi,status,baxılan,bəyənmə,şərh,qeyd\n")
+                    for (t in StoryStore.targets) {
+                        val s = when (t.status) {
+                            StoryStore.DONE -> "baxıldı"
+                            StoryStore.FAIL -> "uğursuz"
+                            StoryStore.SKIP -> "keçildi"
+                            else -> "gözləyir"
+                        }
+                        sb.append(t.name).append(',').append(s).append(',')
+                            .append(t.seen).append(',').append(t.liked).append(',').append(t.commented).append(',')
+                            .append('"').append(t.note.replace("\"", "\"\"")).append("\"\n")
+                    }
+                    writeTo(uri, sb.toString(), true)
+                    toast("Stori nəticələri ixrac edildi (Excel-də açılır)")
                 }
-                toast("Nəticələr ixrac edildi (Excel-də açılır)")
-            } catch (e: Exception) {
-                toast("İxrac alınmadı: ${e.message}")
             }
+        } catch (e: Exception) {
+            toast("Fayl yazılmadı: ${e.message}")
         }
-    }
-
-    private fun exportDump() {
-        val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
-        i.addCategory(Intent.CATEGORY_OPENABLE)
-        i.type = "text/plain"
-        i.putExtra(Intent.EXTRA_TITLE, "diaqnostika.txt")
-        startActivityForResult(i, 3)
     }
 
     private fun clearMenu() {
         AlertDialog.Builder(this)
             .setTitle("Təmizlə")
-            .setItems(arrayOf("Uğursuzları təkrar sına", "Bütün siyahını sil", "Diaqnostika faylı")) { _, which ->
-                if (which == 2) {
-                    exportDump()
-                } else if (which == 0) {
+            .setItems(arrayOf("Uğursuzları təkrar sına", "Bütün siyahını sil")) { _, which ->
+                if (which == 0) {
                     toast("${Store.retryFailed()} profil yenidən növbəyə qoyuldu")
                 } else {
                     AlertDialog.Builder(this)
@@ -251,7 +482,7 @@ class MainActivity : Activity() {
             .show()
     }
 
-    // ---------- parametrlər ----------
+    // ================= Follow parametrləri =================
     private fun showSettings() {
         val ll = LinearLayout(this)
         ll.orientation = LinearLayout.VERTICAL
@@ -296,7 +527,7 @@ class MainActivity : Activity() {
         sv.addView(ll)
 
         AlertDialog.Builder(this)
-            .setTitle("Parametrlər")
+            .setTitle("Follow parametrləri")
             .setView(sv)
             .setPositiveButton("Yadda saxla") { _, _ ->
                 fun n(e: EditText, d: Int) = e.text.toString().trim().toIntOrNull() ?: d

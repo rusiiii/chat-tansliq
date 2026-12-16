@@ -26,6 +26,7 @@ object Names {
         "ofelya", "pervin", "perviz", "ramila", "sehla", "shebnem", "sebnem", "selma", "semsiye",
         "sevcan", "sibel", "simuzer", "sona", "sultan", "sure", "sebnem", "vusale", "vusala",
         "yaqut", "yagut", "yeter", "yasemen", "zumrud", "zuleyxa", "zulfiye", "zeyneb",
+        "elif", "ulker", "maya", "aysun", "nurlana", "gulustan", "nergiz", "sevinc", "ilahe",
         "anna", "maria", "mariya", "olga", "natalia", "natalya", "elena", "yelena", "svetlana",
         "tatyana", "irina", "julia", "yulia", "emma", "sara", "sarah", "lisa", "mary", "anastasia",
         "kristina", "ekaterina", "victoria", "viktoriya", "diana", "alina", "polina", "sofia"
@@ -59,9 +60,14 @@ object Names {
         'ə' to 'e', 'ı' to 'i', 'ö' to 'o', 'ü' to 'u', 'ş' to 's', 'ç' to 'c', 'ğ' to 'g', 'İ' to 'i'
     )
 
+    /** Bəzəkli yazı (𝒶𝓎𝓈𝓊𝓃), vurğulu hərflər və Azərbaycan hərflərini sadə latın hərflərinə çevirir. */
     private fun ascii(s: String): String {
+        val n = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKD)
         val sb = StringBuilder()
-        for (ch in s) sb.append(fixes[ch] ?: fixes[ch.lowercaseChar()] ?: ch)
+        for (ch in n) {
+            if (Character.getType(ch) == Character.NON_SPACING_MARK.toInt()) continue
+            sb.append(fixes[ch] ?: fixes[ch.lowercaseChar()] ?: ch)
+        }
         return sb.toString().lowercase(Locale.ROOT)
     }
 
@@ -73,8 +79,14 @@ object Names {
             for (raw in t.split(Regex("[^\\p{L}]+"))) {
                 if (raw.length < 3) continue
                 val w = ascii(raw)
-                if (w in female) f++
-                if (w in male) m++
+                val inF = w in female
+                val inM = w in male
+                if (inF) f++
+                if (inM) m++
+                if (!inF && !inM && w.length >= 5) {
+                    if (female.any { it.length >= 4 && w.startsWith(it) }) f++
+                    if (male.any { it.length >= 4 && w.startsWith(it) }) m++
+                }
                 if (w.length >= 5) {
                     if (w.endsWith("ova") || w.endsWith("eva") || w.endsWith("qizi") ||
                         w.endsWith("kizi") || w.endsWith("ovna") || w.endsWith("evna")

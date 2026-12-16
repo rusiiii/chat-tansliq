@@ -14,7 +14,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Bəyənənləri follow et"
+            android:text="Auditoriya İdarəsi"
             android:textColor="#FFFFFF"
             android:textSize="22sp"
             android:textStyle="bold" />
@@ -31,267 +31,796 @@
             android:textSize="14sp"
             android:visibility="gone" />
 
-        <EditText
-            android:id="@+id/etPost"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/bg_card"
-            android:hint="Post linkini bura yapışdırın"
-            android:inputType="textUri"
-            android:paddingLeft="16dp"
-            android:paddingRight="16dp"
-            android:singleLine="true"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#8A8A99"
-            android:textSize="15sp" />
-
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_card"
-            android:orientation="vertical"
-            android:padding="12dp">
+            android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Kimləri follow edək?"
-                android:textColor="#B79CFF"
-                android:textSize="13sp" />
+            <Button
+                android:id="@+id/tabFollow"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_margin="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_purple"
+                android:text="FOLLOW"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold" />
 
-            <RadioGroup
-                android:id="@+id/rgGender"
+            <Button
+                android:id="@+id/tabStory"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_margin="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card"
+                android:text="STORİ"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- ======================= FOLLOW BÖLMƏSİ ======================= -->
+        <LinearLayout
+            android:id="@+id/secFollow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <EditText
+                android:id="@+id/etPost"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_card"
+                android:hint="Post linkini bura yapışdırın"
+                android:inputType="textUri"
+                android:paddingLeft="16dp"
+                android:paddingRight="16dp"
+                android:singleLine="true"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#8A8A99"
+                android:textSize="15sp" />
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Kimləri follow edək?"
+                    android:textColor="#B79CFF"
+                    android:textSize="13sp" />
+
+                <RadioGroup
+                    android:id="@+id/rgGender"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/rbAll"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Hamısı"
+                        android:textColor="#FFFFFF" />
+
+                    <RadioButton
+                        android:id="@+id/rbFemale"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Qadın"
+                        android:textColor="#FFFFFF" />
+
+                    <RadioButton
+                        android:id="@+id/rbMale"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Kişi"
+                        android:textColor="#FFFFFF" />
+                </RadioGroup>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <CheckBox
+                        android:id="@+id/cbOpen"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Açıq profillər"
+                        android:textColor="#FFFFFF" />
+
+                    <CheckBox
+                        android:id="@+id/cbPrivate"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Qapalı profillər"
+                        android:textColor="#FFFFFF" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvGenderNote"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Cins profil adına görə təxmin edilir. Ad tanınmırsa, o profil keçilir."
+                    android:textColor="#8A8A99"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Hazırdır"
+                android:textColor="#B79CFF"
+                android:textSize="15sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
                 android:orientation="horizontal">
 
-                <RadioButton
-                    android:id="@+id/rbAll"
+                <TextView
+                    android:id="@+id/tvTotal"
+                    style="@style/StatCard"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Hamısı"
-                    android:textColor="#FFFFFF" />
+                    android:layout_weight="1" />
 
-                <RadioButton
-                    android:id="@+id/rbFemale"
+                <TextView
+                    android:id="@+id/tvDone"
+                    style="@style/StatCard"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Qadın"
-                    android:textColor="#FFFFFF" />
+                    android:layout_weight="1" />
 
-                <RadioButton
-                    android:id="@+id/rbMale"
+                <TextView
+                    android:id="@+id/tvLeft"
+                    style="@style/StatCard"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Kişi"
-                    android:textColor="#FFFFFF" />
-            </RadioGroup>
+                    android:layout_weight="1" />
+            </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal">
 
-                <CheckBox
-                    android:id="@+id/cbOpen"
+                <TextView
+                    android:id="@+id/tvOk"
+                    style="@style/StatCard"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/tvFail"
+                    style="@style/StatCard"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnStart"
+                    android:layout_width="0dp"
+                    android:layout_height="80dp"
+                    android:layout_margin="4dp"
                     android:layout_weight="1"
-                    android:text="Açıq profillər"
+                    android:background="@drawable/bg_purple"
+                    android:text="START"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnStop"
+                    android:layout_width="0dp"
+                    android:layout_height="80dp"
+                    android:layout_margin="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_white"
+                    android:text="STOP"
+                    android:textColor="#0B0B0F"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnPause"
+                    android:layout_width="0dp"
+                    android:layout_height="50dp"
+                    android:layout_margin="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_card"
+                    android:text="PAUSE"
                     android:textColor="#FFFFFF" />
 
-                <CheckBox
-                    android:id="@+id/cbPrivate"
+                <Button
+                    android:id="@+id/btnResume"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="50dp"
+                    android:layout_margin="4dp"
                     android:layout_weight="1"
-                    android:text="Qapalı profillər"
+                    android:background="@drawable/bg_card"
+                    android:text="DAVAM ET"
                     android:textColor="#FFFFFF" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/tvGenderNote"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Cins profil adına görə təxmin edilir. Ad tanınmırsa, o profil keçilir."
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSettings"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_margin="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_card"
+                    android:text="Parametrlər"
+                    android:textAllCaps="false"
+                    android:textColor="#B79CFF"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnExport"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_margin="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_card"
+                    android:text="İxrac"
+                    android:textAllCaps="false"
+                    android:textColor="#B79CFF"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnClear"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_margin="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_card"
+                    android:text="Təmizlə"
+                    android:textAllCaps="false"
+                    android:textColor="#B79CFF"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnDiag"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_margin="4dp"
+                    android:layout_weight="1.3"
+                    android:background="@drawable/bg_card"
+                    android:text="Diaqnostika"
+                    android:textAllCaps="false"
+                    android:textColor="#B79CFF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvLast"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
                 android:textColor="#8A8A99"
-                android:textSize="11sp"
-                android:visibility="gone" />
+                android:textSize="12sp" />
+
+            <ListView
+                android:id="@+id/list"
+                android:layout_width="match_parent"
+                android:layout_height="320dp"
+                android:layout_marginTop="4dp"
+                android:divider="#1E1E2A"
+                android:dividerHeight="1dp"
+                android:nestedScrollingEnabled="true" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/tvStatus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="Hazırdır"
-            android:textColor="#B79CFF"
-            android:textSize="15sp" />
-
+        <!-- ======================= STORİ BÖLMƏSİ ======================= -->
         <LinearLayout
+            android:id="@+id/secStory"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Kimin storilərinə baxaq?"
+                    android:textColor="#B79CFF"
+                    android:textSize="13sp" />
+
+                <RadioGroup
+                    android:id="@+id/rgSource"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <RadioButton
+                        android:id="@+id/rbSrcFollowing"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="İzlədiyim insanlar"
+                        android:textColor="#FFFFFF" />
+
+                    <RadioButton
+                        android:id="@+id/rbSrcCompetitor"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Rəqibin izləyiciləri"
+                        android:textColor="#FFFFFF" />
+
+                    <RadioButton
+                        android:id="@+id/rbSrcPost"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Postu bəyənənlər"
+                        android:textColor="#FFFFFF" />
+                </RadioGroup>
+
+                <EditText
+                    android:id="@+id/etCompetitor"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_field"
+                    android:hint="Rəqibin istifadəçi adı (məs: nike)"
+                    android:inputType="textUri"
+                    android:paddingLeft="14dp"
+                    android:paddingRight="14dp"
+                    android:singleLine="true"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#8A8A99"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
+                <EditText
+                    android:id="@+id/etStoryPost"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_field"
+                    android:hint="Post linkini yapışdırın"
+                    android:inputType="textUri"
+                    android:paddingLeft="14dp"
+                    android:paddingRight="14dp"
+                    android:singleLine="true"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#8A8A99"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <CheckBox
+                    android:id="@+id/cbLike"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Storiləri bəyən"
+                    android:textColor="#FFFFFF" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Hər istifadəçidə neçə stori bəyənilsin:"
+                        android:textColor="#B0B0C0"
+                        android:textSize="13sp" />
+
+                    <EditText
+                        android:id="@+id/etLikes"
+                        android:layout_width="64dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_field"
+                        android:gravity="center"
+                        android:inputType="number"
+                        android:maxLength="3"
+                        android:textColor="#FFFFFF"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <CheckBox
+                    android:id="@+id/cbComment"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Storiyə şərh (cavab) yaz"
+                    android:textColor="#FFFFFF" />
+
+                <EditText
+                    android:id="@+id/etComments"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_field"
+                    android:gravity="top|start"
+                    android:hint="Hər sətirdə bir söz və ya cümlə. Məs:\nƏla paylaşım\nSuper 🔥"
+                    android:inputType="textMultiLine"
+                    android:minLines="3"
+                    android:padding="12dp"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#8A8A99"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Hər istifadəçiyə neçə şərh:"
+                        android:textColor="#B0B0C0"
+                        android:textSize="13sp" />
+
+                    <EditText
+                        android:id="@+id/etCommentsPer"
+                        android:layout_width="64dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_field"
+                        android:gravity="center"
+                        android:inputType="number"
+                        android:maxLength="2"
+                        android:textColor="#FFFFFF"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Şərh stori sahibinə mesaj kimi gedir. Çox və eyni mətnlə göndərmək hesabın məhdudlaşdırılmasına səbəb ola bilər."
+                    android:textColor="#8A8A99"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Neçə istifadəçiyə baxılsın (0 = hamısı):"
+                        android:textColor="#B0B0C0"
+                        android:textSize="13sp" />
+
+                    <EditText
+                        android:id="@+id/etMaxUsers"
+                        android:layout_width="64dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_field"
+                        android:gravity="center"
+                        android:inputType="number"
+                        android:maxLength="4"
+                        android:textColor="#FFFFFF"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Hər storiyə baxma müddəti (san):"
+                        android:textColor="#B0B0C0"
+                        android:textSize="13sp" />
+
+                    <EditText
+                        android:id="@+id/etWatch"
+                        android:layout_width="64dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_field"
+                        android:gravity="center"
+                        android:inputType="number"
+                        android:maxLength="2"
+                        android:textColor="#FFFFFF"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="İstifadəçilər arası fasilə (san, min / max):"
+                        android:textColor="#B0B0C0"
+                        android:textSize="13sp" />
+
+                    <EditText
+                        android:id="@+id/etDelayMin"
+                        android:layout_width="56dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_field"
+                        android:gravity="center"
+                        android:inputType="number"
+                        android:maxLength="3"
+                        android:textColor="#FFFFFF"
+                        android:textSize="15sp" />
+
+                    <EditText
+                        android:id="@+id/etDelayMax"
+                        android:layout_width="56dp"
+                        android:layout_height="44dp"
+                        android:layout_marginLeft="6dp"
+                        android:background="@drawable/bg_field"
+                        android:gravity="center"
+                        android:inputType="number"
+                        android:maxLength="3"
+                        android:textColor="#FFFFFF"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Bir işə salmada maksimum şərh sayı:"
+                        android:textColor="#B0B0C0"
+                        android:textSize="13sp" />
+
+                    <EditText
+                        android:id="@+id/etMaxComments"
+                        android:layout_width="64dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_field"
+                        android:gravity="center"
+                        android:inputType="number"
+                        android:maxLength="3"
+                        android:textColor="#FFFFFF"
+                        android:textSize="15sp" />
+                </LinearLayout>
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/tvTotal"
-                style="@style/StatCard"
-                android:layout_width="0dp"
+                android:id="@+id/tvSStatus"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1" />
+                android:layout_marginTop="10dp"
+                android:text="Hazırdır"
+                android:textColor="#B79CFF"
+                android:textSize="15sp" />
 
-            <TextView
-                android:id="@+id/tvDone"
-                style="@style/StatCard"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1" />
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/tvLeft"
-                style="@style/StatCard"
-                android:layout_width="0dp"
+                <TextView
+                    android:id="@+id/tvSUsers"
+                    style="@style/StatCard"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/tvSSeen"
+                    style="@style/StatCard"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/tvSLikes"
+                    style="@style/StatCard"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1" />
-        </LinearLayout>
+                android:orientation="horizontal">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/tvSComments"
+                    style="@style/StatCard"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1" />
 
-            <TextView
-                android:id="@+id/tvOk"
-                style="@style/StatCard"
-                android:layout_width="0dp"
+                <TextView
+                    android:id="@+id/tvSFail"
+                    style="@style/StatCard"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1" />
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/tvFail"
-                style="@style/StatCard"
-                android:layout_width="0dp"
+                <Button
+                    android:id="@+id/btnSStart"
+                    android:layout_width="0dp"
+                    android:layout_height="80dp"
+                    android:layout_margin="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_purple"
+                    android:text="START"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnSStop"
+                    android:layout_width="0dp"
+                    android:layout_height="80dp"
+                    android:layout_margin="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_white"
+                    android:text="STOP"
+                    android:textColor="#0B0B0F"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1" />
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSPause"
+                    android:layout_width="0dp"
+                    android:layout_height="50dp"
+                    android:layout_margin="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_card"
+                    android:text="PAUSE"
+                    android:textColor="#FFFFFF" />
+
+                <Button
+                    android:id="@+id/btnSResume"
+                    android:layout_width="0dp"
+                    android:layout_height="50dp"
+                    android:layout_margin="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_card"
+                    android:text="DAVAM ET"
+                    android:textColor="#FFFFFF" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSExport"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_margin="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_card"
+                    android:text="İxrac"
+                    android:textAllCaps="false"
+                    android:textColor="#B79CFF"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnSClear"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_margin="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_card"
+                    android:text="Təmizlə"
+                    android:textAllCaps="false"
+                    android:textColor="#B79CFF"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnSDiag"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_margin="4dp"
+                    android:layout_weight="1.3"
+                    android:background="@drawable/bg_card"
+                    android:text="Diaqnostika"
+                    android:textAllCaps="false"
+                    android:textColor="#B79CFF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <ListView
+                android:id="@+id/lvStory"
+                android:layout_width="match_parent"
+                android:layout_height="260dp"
+                android:layout_marginTop="6dp"
+                android:divider="#1E1E2A"
+                android:dividerHeight="1dp"
+                android:nestedScrollingEnabled="true" />
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btnStart"
-                android:layout_width="0dp"
-                android:layout_height="80dp"
-                android:layout_margin="4dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_purple"
-                android:text="START"
-                android:textColor="#FFFFFF"
-                android:textSize="24sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btnStop"
-                android:layout_width="0dp"
-                android:layout_height="80dp"
-                android:layout_margin="4dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_white"
-                android:text="STOP"
-                android:textColor="#0B0B0F"
-                android:textSize="24sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btnPause"
-                android:layout_width="0dp"
-                android:layout_height="50dp"
-                android:layout_margin="4dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_card"
-                android:text="PAUSE"
-                android:textColor="#FFFFFF" />
-
-            <Button
-                android:id="@+id/btnResume"
-                android:layout_width="0dp"
-                android:layout_height="50dp"
-                android:layout_margin="4dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_card"
-                android:text="DAVAM ET"
-                android:textColor="#FFFFFF" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btnSettings"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_margin="4dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_card"
-                android:text="Parametrlər"
-                android:textAllCaps="false"
-                android:textColor="#B79CFF" />
-
-            <Button
-                android:id="@+id/btnExport"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_margin="4dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_card"
-                android:text="İxrac"
-                android:textAllCaps="false"
-                android:textColor="#B79CFF" />
-
-            <Button
-                android:id="@+id/btnClear"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_margin="4dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_card"
-                android:text="Təmizlə"
-                android:textAllCaps="false"
-                android:textColor="#B79CFF" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/tvLast"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="#8A8A99"
-            android:textSize="12sp" />
-
-        <ListView
-            android:id="@+id/list"
-            android:layout_width="match_parent"
-            android:layout_height="320dp"
-            android:layout_marginTop="4dp"
-            android:divider="#1E1E2A"
-            android:dividerHeight="1dp"
-            android:nestedScrollingEnabled="true" />
     </LinearLayout>
 </ScrollView>

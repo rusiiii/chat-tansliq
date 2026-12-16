@@ -41,10 +41,21 @@ class FollowService : AccessibilityService() {
     private var failStreak = 0
     private var queue: HashSet<String>? = null
 
+    val storyBot: StoryBot by lazy { StoryBot(this) }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         Store.init(this)
+        StoryStore.init(this)
         instance = this
+    }
+
+    /** Stori bölməsini başladır. Xəta olarsa mətni qaytarır, uğurludursa null. */
+    fun startStories(): String? {
+        if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
+        queue = null
+        sessionDone = 0; batch = 0; failStreak = 0
+        return storyBot.start()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
@@ -61,6 +72,7 @@ class FollowService : AccessibilityService() {
         if (Store.state == "running") return
         sessionDone = 0; batch = 0; failStreak = 0
         queue = null
+        Store.mode = "follow"
         Store.state = "running"
         val d = Store.startDelayMin
         if (d > 0) {
@@ -84,6 +96,7 @@ class FollowService : AccessibilityService() {
         if (Store.state != "paused") return
         Store.state = "running"
         failStreak = 0
+        if (Store.mode == "story") { storyBot.resume(); return }
         next()
     }
 
@@ -97,7 +110,8 @@ class FollowService : AccessibilityService() {
         Store.version++
     }
 
-    private fun finish(msg: String) {
+    internal fun finish(msg: String) {
+        DiagLog.log(if (Store.mode == "story") "story" else "follow", "DAYANDI: $msg")
         h.removeCallbacksAndMessages(null)
         Store.state = "idle"
         Store.statusText = msg
@@ -115,27 +129,49 @@ class FollowService : AccessibilityService() {
         "likes", "bəyənmələr", "bəyənənlər", "suggested", "message", "mesaj", "remove", "verified"
     )
 
-    fun startFromPost(link: String): Boolean {
-        if (Store.state != "idle") return false
-        val m = postRe.find(link.trim()) ?: return false
+    /** Siyahı açıldıqdan sonra nə edilsin (Follow: adları topla; Stori: storisi olanları topla). */
+    internal var afterListOpen: () -> Unit = { collect(0, 0) }
+
+    internal fun parsePostPath(link: String): String? {
+        val m = postRe.find(link.trim()) ?: return null
         val kind = if (m.groupValues[1] == "reels") "reel" else m.groupValues[1]
-        val path = "$kind/${m.groupValues[2]}"
-        sessionDone = 0; batch = 0; failStreak = 0
-        openTries = 0
-        queue = HashSet()
-        Store.state = "running"
-        Store.statusText = "Post açılır"
-        Store.version++
-        try {
-            val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.instagram.com/$path/"))
+        return "$kind/${m.groupValues[2]}"
+    }
+
+    /** Linki Instagram tətbiqində açır. Tətbiq yoxdursa false. */
+    internal fun viewUri(uri: String): Boolean {
+        return try {
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
             i.setPackage("com.instagram.android")
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             startActivity(i)
+            true
         } catch (e: ActivityNotFoundException) {
-            finish("Instagram tətbiqi quraşdırılmayıb")
-            return true
+            false
         }
+    }
+
+    /** Postu açıb bəyənənlər siyahısını açmağa çalışır, açılanda [then] çağırılır. */
+    internal fun beginLikersList(path: String, then: () -> Unit): Boolean {
+        openTries = 0
+        afterListOpen = then
+        if (!viewUri("https://www.instagram.com/$path/")) return false
         schedule(7000) { openLikers() }
+        return true
+    }
+
+    fun startFromPost(link: String): Boolean {
+        if (Store.state != "idle") return false
+        val path = parsePostPath(link) ?: return false
+        sessionDone = 0; batch = 0; failStreak = 0
+        queue = HashSet()
+        Store.mode = "follow"
+        Store.state = "running"
+        Store.statusText = "Post açılır"
+        Store.version++
+        DiagLog.log("follow", "START post=$path cins=${Store.gender} açıq=${Store.allowOpen} qapalı=${Store.allowPrivate}")
+        afterListOpen = { collect(0, 0) }
+        if (!beginLikersList(path) { collect(0, 0) }) finish("Instagram tətbiqi quraşdırılmayıb")
         return true
     }
 
@@ -154,17 +190,22 @@ class FollowService : AccessibilityService() {
         if (Store.state != "running") return
         val root = rootInActiveWindow
         if (root != null && containsAny(root, BLOCK)) { safetyStop(); return }
-        if (root != null && (hasExact(root, likesTitle) || likerRows(root).size >= 4)) {
-            collect(0, 0); return
+        if (root != null && (hasExact(root, likesTitle) || likerRows(root).size >= 4 ||
+                (Screen.users(root).all.size >= 3 && Screen.findEditText(root) != null))
+        ) {
+            DiagLog.log(if (Store.mode == "story") "story" else "follow", "bəyənənlər siyahısı açıq")
+            afterListOpen()
+            return
         }
         if (openTries >= 8) {
             if (root != null) dumpTree(root)
-            finish("Bəyənənlər siyahısı açılmadı. Diaqnostika faylı yazıldı (Təmizlə → Diaqnostika faylı). İstəsəniz siyahını özünüz açıb START basın.")
+            finish("Bəyənənlər siyahısı açılmadı. Diaqnostika düyməsinə basıb faylı göndərin. Siyahını özünüz açıb da START basa bilərsiniz.")
             return
         }
         openTries++
         Store.statusText = "Bəyənənlər siyahısı açılır (cəhd $openTries/8)"
         Store.version++
+        DiagLog.log(if (Store.mode == "story") "story" else "follow", "siyahı açma cəhdi $openTries/8")
         if (root != null) {
             val cands = likeCandidates(root)
             if (cands.isNotEmpty()) {
@@ -218,7 +259,7 @@ class FollowService : AccessibilityService() {
         return out
     }
 
-    private fun tapAt(node: AccessibilityNodeInfo) {
+    internal fun tapAt(node: AccessibilityNodeInfo) {
         val r = android.graphics.Rect()
         node.getBoundsInScreen(r)
         if (r.width() <= 0 || r.height() <= 0) return
@@ -239,6 +280,7 @@ class FollowService : AccessibilityService() {
         val rows = likerRows(root)
         val btns = countNodes(root, FOLLOW + FOLLOWING)
         if (scrolls == 0) dumpTree(root)
+        DiagLog.log("follow", "toplama: sürüşmə=$scrolls düymə=$btns ad=${rows.size}")
         var fresh = 0
         for (n in rows) if (q.add(n)) fresh++
         Store.addAll(q.toList())
@@ -355,7 +397,7 @@ class FollowService : AccessibilityService() {
     }
 
     /** Barmaqla yuxarı sürüşdürmə jesti (siyahını aşağı hərəkət etdirir). */
-    private fun swipeUp() {
+    internal fun swipeUp() {
         val dm = resources.displayMetrics
         val x = dm.widthPixels / 2f
         val path = android.graphics.Path()
@@ -367,29 +409,43 @@ class FollowService : AccessibilityService() {
         dispatchGesture(g, null, null)
     }
 
-    /** Ekranın element ağacını fayla yazır (xəta axtarışı üçün). */
+    /** Ekranın element ağacını diaqnostika üçün yadda saxlayır. */
     private fun dumpTree(root: AccessibilityNodeInfo) {
         try {
-            val sb = StringBuilder()
-            var lines = 0
-            fun walk(n: AccessibilityNodeInfo, depth: Int) {
-                if (lines >= 700) return
-                lines++
-                val cn = (n.className?.toString() ?: "").substringAfterLast('.')
-                val t = n.text?.toString()?.take(40)?.replace("\n", " ") ?: ""
-                val d = n.contentDescription?.toString()?.take(40)?.replace("\n", " ") ?: ""
-                sb.append("  ".repeat(depth)).append(cn)
-                if (t.isNotEmpty()) sb.append(" t=\"").append(t).append('"')
-                if (d.isNotEmpty()) sb.append(" d=\"").append(d).append('"')
-                if (n.isClickable) sb.append(" [click]")
-                if (n.isScrollable) sb.append(" [scroll]")
-                sb.append('\n')
-                for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, depth + 1) }
-            }
-            walk(root, 0)
-            java.io.File(filesDir, "dump.txt").writeText(sb.toString())
+            DiagLog.setDump(if (Store.mode == "story") "story" else "follow", Screen.dump(root))
         } catch (e: Exception) {
         }
+    }
+
+    /** Ekranın ortasından yuxarı-aşağı sürüşdürmə (aşağı çəkmə = səhifənin əvvəlinə). */
+    internal fun swipeDown() {
+        val dm = resources.displayMetrics
+        val x = dm.widthPixels / 2f
+        val path = android.graphics.Path()
+        path.moveTo(x, dm.heightPixels * 0.30f)
+        path.lineTo(x, dm.heightPixels * 0.78f)
+        val g = android.accessibilityservice.GestureDescription.Builder()
+            .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 450))
+            .build()
+        dispatchGesture(g, null, null)
+    }
+
+    /** Ekranın verilmiş nöqtəsinə (en və hündürlüyün payı) toxunur. */
+    internal fun tapFraction(fx: Float, fy: Float) {
+        val dm = resources.displayMetrics
+        val path = android.graphics.Path()
+        path.moveTo(dm.widthPixels * fx, dm.heightPixels * fy)
+        val g = android.accessibilityservice.GestureDescription.Builder()
+            .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 60))
+            .build()
+        dispatchGesture(g, null, null)
+    }
+
+    /** Klaviatura açıqdırsa true. */
+    internal fun imeVisible(): Boolean = try {
+        windows.any { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+    } catch (e: Exception) {
+        false
     }
 
     private fun scrollOnce(root: AccessibilityNodeInfo) {
@@ -412,7 +468,7 @@ class FollowService : AccessibilityService() {
         (target ?: any)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
     }
 
-    private fun schedule(ms: Long, r: () -> Unit) {
+    internal fun schedule(ms: Long, r: () -> Unit) {
         Store.nextAt = System.currentTimeMillis() + ms
         h.postDelayed({ Store.nextAt = 0; r() }, ms)
     }
@@ -620,8 +676,12 @@ class FollowService : AccessibilityService() {
         }
         val btn = main?.first
         if (btn == null) {
-            if (tries < 3) schedule(2500) { attempt(p, tries + 1) }
-            else record(p, Store.FAIL, "Follow düyməsi tapılmadı")
+            if (tries < 3) {
+                schedule(2500) { attempt(p, tries + 1) }
+            } else {
+                dumpTree(root)
+                record(p, Store.FAIL, "Follow düyməsi tapılmadı")
+            }
             return
         }
         val skipReason = filterReason(root, btn)
@@ -659,6 +719,8 @@ class FollowService : AccessibilityService() {
     }
 
     private fun record(p: Profile, status: Int, note: String) {
+        val st = when (status) { Store.OK -> "UĞURLU"; Store.FAIL -> "UĞURSUZ"; Store.SKIP -> "KEÇİLDİ"; else -> "?" }
+        DiagLog.log("follow", "@${p.name} $st ${note}")
         Store.setStatus(p, status, note)
         Store.current = null
         if (status != Store.SKIP) sessionDone++
@@ -683,7 +745,7 @@ class FollowService : AccessibilityService() {
         schedule(delayMs) { next() }
     }
 
-    private fun safetyStop() {
+    internal fun safetyStop() {
         pause()
         Store.statusText = "Instagram məhdudiyyət göstərdi — dayandırıldı. Bir neçə saat gözləyin."
         Store.version++
@@ -711,7 +773,7 @@ class FollowService : AccessibilityService() {
 
     private fun hasText(root: AccessibilityNodeInfo, s: String): Boolean = containsAny(root, listOf(s))
 
-    private fun containsAny(root: AccessibilityNodeInfo, phrases: List<String>): Boolean {
+    internal fun containsAny(root: AccessibilityNodeInfo, phrases: List<String>): Boolean {
         val stack = ArrayDeque<AccessibilityNodeInfo>()
         stack.add(root)
         while (stack.isNotEmpty()) {
@@ -726,7 +788,7 @@ class FollowService : AccessibilityService() {
         return false
     }
 
-    private fun clickNode(node: AccessibilityNodeInfo) {
+    internal fun clickNode(node: AccessibilityNodeInfo) {
         var n: AccessibilityNodeInfo? = node
         while (n != null && !n.isClickable) n = n.parent
         n?.performAction(AccessibilityNodeInfo.ACTION_CLICK)

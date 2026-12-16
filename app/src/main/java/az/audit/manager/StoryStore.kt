@@ -1,0 +1,184 @@
+package az.audit.manager
+
+import android.content.Context
+import android.content.SharedPreferences
+import java.io.File
+
+/** Stori bölməsinin siyahısı (fayla yazılır) və parametrləri (yadda saxlanır). */
+object StoryStore {
+    const val PENDING = 0
+    const val DONE = 1
+    const val FAIL = 2
+    const val SKIP = 3
+
+    class Target(val name: String) {
+        var status = PENDING
+        var note = ""
+        var seen = 0
+        var liked = 0
+        var commented = 0
+    }
+
+    val targets = ArrayList<Target>()
+    private val index = HashMap<String, Target>()
+
+    @Volatile var version = 0
+    @Volatile var actionFails = 0
+
+    private var prefs: SharedPreferences? = null
+    private var file: File? = null
+    private var ready = false
+
+    fun init(c: Context) {
+        if (ready) return
+        val app = c.applicationContext
+        prefs = app.getSharedPreferences("story_settings", Context.MODE_PRIVATE)
+        file = File(app.filesDir, "stories.tsv")
+        load()
+        ready = true
+    }
+
+    private fun load() {
+        targets.clear()
+        index.clear()
+        val f = file ?: return
+        if (!f.exists()) return
+        f.forEachLine { line ->
+            val p = line.split("\t", limit = 6)
+            if (p.isNotEmpty() && p[0].isNotBlank() && !index.containsKey(p[0])) {
+                val t = Target(p[0])
+                t.status = p.getOrNull(1)?.toIntOrNull() ?: 0
+                t.seen = p.getOrNull(2)?.toIntOrNull() ?: 0
+                t.liked = p.getOrNull(3)?.toIntOrNull() ?: 0
+                t.commented = p.getOrNull(4)?.toIntOrNull() ?: 0
+                t.note = p.getOrNull(5) ?: ""
+                targets.add(t)
+                index[t.name] = t
+            }
+        }
+    }
+
+    fun save() {
+        val f = file ?: return
+        try {
+            val tmp = File(f.parentFile, "stories.tmp")
+            tmp.bufferedWriter().use { w ->
+                for (t in targets) {
+                    val note = t.note.replace('\t', ' ').replace('\n', ' ')
+                    w.write("${t.name}\t${t.status}\t${t.seen}\t${t.liked}\t${t.commented}\t$note\n")
+                }
+            }
+            tmp.renameTo(f)
+        } catch (e: Exception) {
+        }
+    }
+
+    fun ensure(name: String): Target {
+        val old = index[name]
+        if (old != null) return old
+        val t = Target(name)
+        targets.add(t)
+        index[name] = t
+        version++
+        return t
+    }
+
+    fun isDone(name: String): Boolean = (index[name]?.status ?: PENDING) != PENDING
+
+    fun addAll(names: List<String>): Int {
+        var n = 0
+        for (x in names) if (!index.containsKey(x)) { ensure(x); n++ }
+        if (n > 0) save()
+        return n
+    }
+
+    fun finish(name: String, status: Int, note: String) {
+        val t = ensure(name)
+        t.status = status
+        t.note = note
+        version++
+        save()
+    }
+
+    fun bump(name: String?, field: String) {
+        if (name == null) return
+        val t = ensure(name)
+        when (field) {
+            "seen" -> t.seen++
+            "like" -> t.liked++
+            "comment" -> t.commented++
+        }
+        version++
+    }
+
+    fun clear() {
+        targets.clear()
+        index.clear()
+        actionFails = 0
+        save()
+        version++
+    }
+
+    val users get() = targets.size
+    val doneCount get() = targets.count { it.status == DONE }
+    val failCount get() = targets.count { it.status == FAIL }
+    val skipCount get() = targets.count { it.status == SKIP }
+    val seenTotal get() = targets.sumOf { it.seen }
+    val likedTotal get() = targets.sumOf { it.liked }
+    val commentedTotal get() = targets.sumOf { it.commented }
+
+    // ---------- parametrlər ----------
+    private fun gi(k: String, d: Int) = prefs?.getInt(k, d) ?: d
+    private fun si(k: String, v: Int) { prefs?.edit()?.putInt(k, v)?.apply() }
+    private fun gs(k: String, d: String) = prefs?.getString(k, d) ?: d
+    private fun ss(k: String, v: String) { prefs?.edit()?.putString(k, v)?.apply() }
+    private fun gb(k: String, d: Boolean) = prefs?.getBoolean(k, d) ?: d
+    private fun sb(k: String, v: Boolean) { prefs?.edit()?.putBoolean(k, v)?.apply() }
+
+    /** "following" | "competitor" | "post" */
+    var source: String
+        get() = gs("source", "following")
+        set(v) = ss("source", v)
+    var competitor: String
+        get() = gs("competitor", "")
+        set(v) = ss("competitor", v)
+    var postLink: String
+        get() = gs("postLink", "")
+        set(v) = ss("postLink", v)
+    var doLike: Boolean
+        get() = gb("doLike", true)
+        set(v) = sb("doLike", v)
+    var likesPer: Int
+        get() = gi("likesPer", 2)
+        set(v) = si("likesPer", v)
+    var doComment: Boolean
+        get() = gb("doComment", false)
+        set(v) = sb("doComment", v)
+    var comments: String
+        get() = gs("comments", "")
+        set(v) = ss("comments", v)
+    var commentsPer: Int
+        get() = gi("commentsPer", 1)
+        set(v) = si("commentsPer", v)
+    var maxUsers: Int
+        get() = gi("maxUsers", 20)
+        set(v) = si("maxUsers", v)
+    var watchSec: Int
+        get() = gi("watchSec", 4)
+        set(v) = si("watchSec", v)
+    var maxCommentsRun: Int
+        get() = gi("maxCommentsRun", 15)
+        set(v) = si("maxCommentsRun", v)
+    var minDelay: Int
+        get() = gi("minDelay", 5)
+        set(v) = si("minDelay", v)
+    var maxDelay: Int
+        get() = gi("maxDelay", 12)
+        set(v) = si("maxDelay", v)
+    var tab: String
+        get() = gs("tab", "follow")
+        set(v) = ss("tab", v)
+
+    fun phrases(): List<String> =
+        comments.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+}
