@@ -30,7 +30,7 @@ object Screen {
     private val ringRe = Regex("^@\\d{6,}$")
 
     /** Sətirlərdən (ad, mərkəzY) siyahısı və stori halqası işarələrinin mərkəz Y-ləri. */
-    private fun rowUsers(root: AccessibilityNodeInfo, screenH: Int): Users {
+    private fun rowUsers(root: AccessibilityNodeInfo, screenH: Int, limitY: Int = Int.MAX_VALUE): Users {
         class T(val text: String, val top: Int, val left: Int)
         val items = ArrayList<T>()
         val r = Rect()
@@ -39,14 +39,14 @@ object Screen {
             val dd = n.contentDescription?.toString()?.trim() ?: ""
             if (dd.isNotEmpty() && ringRe.matches(dd)) {
                 n.getBoundsInScreen(r)
-                if (r.width() > 0 && r.height() > 0 && r.top >= screenH * 0.12) rings.add(r.centerY())
+                if (r.width() > 0 && r.height() > 0 && r.top >= screenH * 0.12 && r.top < limitY) rings.add(r.centerY())
             }
         }
         for (n in ordered(root)) {
             val t = n.text?.toString()?.trim() ?: continue
             if (t.isEmpty() || (n.className?.toString() ?: "").contains("EditText")) continue
             n.getBoundsInScreen(r)
-            if (r.width() <= 0 || r.top < screenH * 0.12) continue
+            if (r.width() <= 0 || r.top < screenH * 0.12 || r.top >= limitY) continue
             items.add(T(t, r.top, r.left))
         }
         items.sortWith(compareBy({ it.top }, { it.left }))
@@ -92,11 +92,15 @@ object Screen {
      * Siyahı ekranından (bəyənənlər, izləyicilər) istifadəçilər:
      * "View X's story" = storisi var, "Go to X's profile" = storisi yoxdur.
      */
-    fun users(root: AccessibilityNodeInfo, screenH: Int = 2400): Users {
+    fun users(root: AccessibilityNodeInfo, screenH: Int = 2400, limitY: Int = Int.MAX_VALUE): Users {
         val everyone = LinkedHashSet<String>()
         val withStory = LinkedHashSet<String>()
         for (n in ordered(root)) {
             val d = n.contentDescription?.toString() ?: continue
+            if (limitY != Int.MAX_VALUE) {
+                val b = Rect(); n.getBoundsInScreen(b)
+                if (b.top >= limitY) continue
+            }
             val s = storyRe.find(d)
             if (s != null) {
                 val u = s.groupValues[1].lowercase(Locale.ROOT)
@@ -108,7 +112,7 @@ object Screen {
             if (p != null) everyone.add(p.groupValues[1].lowercase(Locale.ROOT))
         }
         if (everyone.size >= 3) return Users(everyone.toList(), withStory.toList())
-        val rows = rowUsers(root, screenH)
+        val rows = rowUsers(root, screenH, limitY)
         return if (rows.all.size > everyone.size) rows
         else Users(everyone.toList(), withStory.toList())
     }

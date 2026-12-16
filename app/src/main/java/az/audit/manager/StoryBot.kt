@@ -144,6 +144,7 @@ class StoryBot(private val svc: FollowService) {
         likedUser = 0; commentedUser = 0; framesUser = 0
         framesRun = 0; started = 0; usersDone = 0; commentsRun = 0
         mismatch = 0; emptyFrames = 0; likeFails = 0; likeOff = false; ringTaps = 0; confirmTries = 0
+        seeMoreTaps = 0; suggestedOnly = 0
         lastPhrase = ""
         StoryStore.actionFails = 0
         skipName = compName
@@ -350,7 +351,11 @@ class StoryBot(private val svc: FollowService) {
         val root = svc.rootInActiveWindow
         if (root == null) { later(2000) { collectStories(scrolls, noNew) }; return }
         if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
-        val u = Screen.users(root, svc.resources.displayMetrics.heightPixels)
+        // "Suggested for you" başlığından aşağısı izləyici deyil, təklif siyahısıdır: ora sayılmır
+        val sugg = findByText(root, suggestedWords)
+        val more = findByText(root, seeMoreWords)
+        val limitY = if (sugg != null) { val b = Rect(); sugg.getBoundsInScreen(b); b.top } else Int.MAX_VALUE
+        val u = Screen.users(root, svc.resources.displayMetrics.heightPixels, limitY)
         if (scrolls == 0) { dump(root); dumpAs(root, "list") }
         if (u.textOnly && scrolls == 0) log("siyahı mətn üzrə oxundu: yalnız stori halqası olanlar götürülür (halqalı: ${u.withStory.size})")
 
@@ -367,14 +372,52 @@ class StoryBot(private val svc: FollowService) {
         Store.statusText = "Stori sahibləri toplanır: ${queue.size} (siyahıda: ${seenAll.size}, sürüşmə: $scrolls)"
         Store.version++
 
+        if (more != null) {
+            // siyahının sonunda "See more": basılmasa qalan izləyicilər açılmır
+            seeMoreTaps++
+            log("\"See more\" basılır ($seeMoreTaps)")
+            dumpAs(root, "see-more")
+            if (seeMoreTaps % 2 == 1) svc.tapAt(more) else svc.clickNode(more)
+            suggestedOnly = 0
+            later(3200) { collectStories(scrolls + 1, 0) }
+            return
+        }
+        if (sugg != null) {
+            suggestedOnly++
+            if (suggestedOnly >= 2) {
+                log("\"Suggested for you\" bölməsinə çatıldı, siyahı bitdi")
+                dumpAs(root, "suggested")
+                beginUsers(root)
+                return
+            }
+        } else suggestedOnly = 0
+
         val stall = if (freshAll == 0) noNew + 1 else 0
-        if (queue.size >= target || stall >= 3 || scrolls >= 120) {
+        if (queue.size >= target || stall >= 3 || scrolls >= 400) {
             log("toplama bitdi: storisi olan=${queue.size}, siyahıda=${seenAll.size}")
             beginUsers(root)
             return
         }
         svc.swipeUp()
         later(2800) { collectStories(scrolls + 1, stall) }
+    }
+
+    private val suggestedWords = listOf("suggested for you", "sizin üçün təklif", "рекомендации для вас", "sana önerilenler")
+    private val seeMoreWords = listOf("see more", "daha çox", "показать ещё", "daha fazla")
+    private var seeMoreTaps = 0
+    private var suggestedOnly = 0
+
+    private fun findByText(root: AccessibilityNodeInfo, words: List<String>): AccessibilityNodeInfo? {
+        val h = svc.resources.displayMetrics.heightPixels
+        val r = Rect()
+        for (n in Screen.ordered(root)) {
+            val t = Screen.norm(n.text); val d = Screen.norm(n.contentDescription)
+            if (words.any { t == it || d == it || (t.startsWith(it) && t.length <= it.length + 3) }) {
+                n.getBoundsInScreen(r)
+                if (r.width() > 0 && r.top >= h * 0.10 && r.top < h * 0.97) return n
+            }
+        }
+        return null
     }
 
     private fun beginUsers(root: AccessibilityNodeInfo) {
