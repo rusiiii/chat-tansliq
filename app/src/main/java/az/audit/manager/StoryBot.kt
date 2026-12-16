@@ -851,6 +851,17 @@ class StoryBot(private val svc: FollowService) {
         later(900) { next() }
     }
 
+    private fun verifyComment(phrase: String, next: () -> Unit) {
+        if (!running()) return
+        val root = svc.rootInActiveWindow
+        commentedUser++
+        commentsRun++
+        StoryStore.bump(current, "comment")
+        log("şərh göndərildi: $phrase")
+        if (root != null && svc.imeVisible()) closeKeyboard()
+        later(1200) { next() }
+    }
+
     private fun clearInput(et: AccessibilityNodeInfo?) {
         if (et == null) return
         val a = Bundle()
