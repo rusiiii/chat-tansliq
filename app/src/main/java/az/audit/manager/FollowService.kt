@@ -216,9 +216,43 @@ class FollowService : AccessibilityService() {
         Store.statusText = "Post açılır"
         Store.version++
         DiagLog.log("follow", "START post=$path cins=${Store.gender} açıq=${Store.allowOpen} qapalı=${Store.allowPrivate}")
-        afterListOpen = { collect(0, 0) }
-        if (!beginLikersList(path) { collect(0, 0) }) finish("Instagram tətbiqi quraşdırılmayıb")
+        storyBot.resetFollow()
+        postPathFollow = path
+        commentsDone = false
+        val src = Store.postSource
+        if (src == "comments") {
+            commentsDone = true
+            DiagLog.log("follow", "mənbə: şərh yazanlar")
+            if (!storyBot.collectCommentersForFollow(path) { names -> addCommenters(names) })
+                finish("Instagram tətbiqi quraşdırılmayıb")
+        } else {
+            afterListOpen = { collect(0, 0) }
+            if (!beginLikersList(path) { collect(0, 0) }) finish("Instagram tətbiqi quraşdırılmayıb")
+        }
         return true
+    }
+
+    private var postPathFollow = ""
+    private var commentsDone = false
+
+    private fun addCommenters(names: List<String>) {
+        if (Store.state != "running") return
+        val q = queue ?: HashSet<String>().also { queue = it }
+        for (n in names) q.add(n)
+        Store.addAll(q.toList())
+        DiagLog.log("follow", "şərh yazanlar əlavə olundu: ${names.size}")
+        beginProcessing()
+    }
+
+    /** Bəyənənlər toplandıqdan sonra: "hər ikisi" seçilibsə şərh yazanlara keçir. */
+    private fun afterLikers() {
+        if (Store.postSource == "both" && !commentsDone && postPathFollow.isNotEmpty()) {
+            commentsDone = true
+            DiagLog.log("follow", "bəyənənlər toplandı, şərh yazanlara keçilir")
+            if (!storyBot.collectCommentersForFollow(postPathFollow) { names -> addCommenters(names) }) beginProcessing()
+            return
+        }
+        beginProcessing()
     }
 
     private var openTries = 0
@@ -330,7 +364,7 @@ class FollowService : AccessibilityService() {
     private fun collect(scrolls: Int, noNew: Int) {
         if (Store.state != "running") return
         val q = queue ?: return
-        val root = rootInActiveWindow ?: run { beginProcessing(); return }
+        val root = rootInActiveWindow ?: run { afterLikers(); return }
         if (containsAny(root, BLOCK)) { safetyStop(); return }
 
         val rows = likerRows(root)
@@ -353,7 +387,7 @@ class FollowService : AccessibilityService() {
         val stall = if (fresh == 0) noNew + 1 else 0
         if (pending >= target || stall >= 3 || scrolls >= 80) {
             if (pending == 0) dumpTree(root)
-            beginProcessing()
+            afterLikers()
             return
         }
         swipeUp()

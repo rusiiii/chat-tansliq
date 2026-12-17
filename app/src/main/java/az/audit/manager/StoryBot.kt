@@ -88,7 +88,22 @@ class StoryBot(private val svc: FollowService) {
     private var resumer: () -> Unit = {}
 
     // ---------- ümumi ----------
-    private fun running() = Store.state == "running" && Store.mode == "story"
+    private var followCb: ((List<String>) -> Unit)? = null
+    private fun running() = Store.state == "running" && (Store.mode == "story" || (Store.mode == "follow" && followCb != null))
+
+    fun resetFollow() { followCb = null }
+
+    /** FOLLOW bölməsi üçün: postun şərhlərini açıb yazanların adlarını toplayır, sonda [cb] çağırır. */
+    fun collectCommentersForFollow(path: String, cb: (List<String>) -> Unit): Boolean {
+        queue = ArrayList(); inQueue.clear(); seenAll.clear(); qIndex = 0
+        expansions = 0; likedKeys.clear(); expandIgnore.clear(); lastExpandKey = ""; expandRepeat = 0
+        followCb = cb
+        Store.statusText = "Post açılır (şərh yazanlar)"
+        Store.version++
+        if (!svc.viewUri("https://www.instagram.com/$path/")) { followCb = null; return false }
+        later(7000) { openComments(0) }
+        return true
+    }
     private fun log(m: String) = DiagLog.log(sec, m)
     private fun dump(root: AccessibilityNodeInfo) = DiagLog.setDump(sec, Screen.dump(root))
 
@@ -147,6 +162,7 @@ class StoryBot(private val svc: FollowService) {
         seeMoreTaps = 0; suggestedOnly = 0; moreFail = 0; lastMoreSeen = 0; afterTapDump = false
         expansions = 0; likedKeys.clear(); StoryStore.commentLikesTried = 0; StoryStore.commentLikesOk = 0; expandIgnore.clear(); lastExpandKey = ""; expandRepeat = 0
         lastPhrase = ""
+        followCb = null
         StoryStore.actionFails = 0
         skipName = compName
 
@@ -408,6 +424,8 @@ class StoryBot(private val svc: FollowService) {
         }
         if (tries >= 8) {
             if (root != null) { dump(root); dumpAs(root, "comments-fail") }
+            val fcb = followCb
+            if (fcb != null) { followCb = null; log("şərh siyahısı açılmadı, keçilir"); fcb(emptyList()); return }
             svc.finish("Şərh siyahısı açılmadı. Diaqnostika düyməsinə basıb faylı göndərin. Şərhləri özünüz açıb da START basa bilərsiniz.")
             return
         }
@@ -466,6 +484,7 @@ class StoryBot(private val svc: FollowService) {
             inQueue.add(n); queue.add(n)
         }
         val target = if (StoryStore.maxUsers > 0) StoryStore.maxUsers + 5 else 300
+        val fTarget = if (Store.limitCount > 0) Store.limitCount * (if (Store.gender != "all") 5 else if (!Store.allowOpen || !Store.allowPrivate) 3 else 2) + 10 else 500
         Store.statusText = "Şərh yazanlar: ${seenAll.size}, storisi olan: ${queue.size} (sürüşmə: $scrolls)"
         Store.version++
 
@@ -492,7 +511,7 @@ class StoryBot(private val svc: FollowService) {
         }
 
         // şərhlərin ürəyinə basırıq (görünən, hələ bəyənilməmiş)
-        val canLike = StoryStore.likeComments && StoryStore.commentLikesTried < StoryStore.commentLikesMax
+        val canLike = followCb == null && StoryStore.likeComments && StoryStore.commentLikesTried < StoryStore.commentLikesMax
         if (canLike) {
             val avs = Screen.commentAvatars(root, hh)
             val r = Rect()
@@ -534,14 +553,22 @@ class StoryBot(private val svc: FollowService) {
                 return
             }
         }
-        if (StoryStore.likeComments && !StoryStore.storiesAfter &&
+        if (followCb == null && StoryStore.likeComments && !StoryStore.storiesAfter &&
             StoryStore.commentLikesTried >= StoryStore.commentLikesMax) {
             svc.finish("Bitdi: ${StoryStore.commentLikesOk}/${StoryStore.commentLikesTried} şərh bəyənildi")
             return
         }
 
         val stall = if (freshAll == 0) noNew + 1 else 0
-        if (queue.size >= target || stall >= 4 || scrolls >= 250) {
+        val fcb = followCb
+        if (fcb != null) {
+            if (seenAll.size >= fTarget || stall >= 4 || scrolls >= 250) {
+                log("şərh toplama bitdi (follow): yazan=${seenAll.size}")
+                followCb = null
+                fcb(seenAll.toList())
+                return
+            }
+        } else if (queue.size >= target || stall >= 4 || scrolls >= 250) {
             log("şərh toplama bitdi: yazan=${seenAll.size}, storisi olan=${queue.size}, bəyənilən şərh=${StoryStore.commentLikesOk}")
             if (StoryStore.likeComments && !StoryStore.storiesAfter) {
                 svc.finish("Bitdi: ${StoryStore.commentLikesOk}/${StoryStore.commentLikesTried} şərh bəyənildi")

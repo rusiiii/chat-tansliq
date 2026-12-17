@@ -137,6 +137,11 @@ class MainActivity : Activity() {
             Store.gender = when (id) { R.id.rbFemale -> "female"; R.id.rbMale -> "male"; else -> "all" }
             note.visibility = if (Store.gender == "all") View.GONE else View.VISIBLE
         }
+        val rgSrc = findViewById<RadioGroup>(R.id.rgPostSrc)
+        rgSrc.check(when (Store.postSource) { "comments" -> R.id.rbFComments; "both" -> R.id.rbFBoth; else -> R.id.rbFLikers })
+        rgSrc.setOnCheckedChangeListener { _, id ->
+            Store.postSource = when (id) { R.id.rbFComments -> "comments"; R.id.rbFBoth -> "both"; else -> "likers" }
+        }
         val cbOpen = findViewById<CheckBox>(R.id.cbOpen)
         val cbPriv = findViewById<CheckBox>(R.id.cbPrivate)
         cbOpen.isChecked = Store.allowOpen

@@ -157,6 +157,9 @@ object Store {
     var allowPrivate: Boolean
         get() = prefs?.getBoolean("allowPrivate", true) ?: true
         set(v) { prefs?.edit()?.putBoolean("allowPrivate", v)?.apply() }
+    var postSource: String
+        get() = prefs?.getString("postSource", "likers") ?: "likers"
+        set(v) { prefs?.edit()?.putString("postSource", v)?.apply() }
     var lastLink: String
         get() = prefs?.getString("lastLink", "") ?: ""
         set(v) { prefs?.edit()?.putString("lastLink", v)?.apply() }
