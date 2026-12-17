@@ -38,6 +38,8 @@ class MainActivity : Activity() {
     private lateinit var secStory: View
     private lateinit var tabFollow: Button
     private lateinit var tabStory: Button
+    private lateinit var secLike: View
+    private lateinit var tabLike: Button
 
     // follow
     private lateinit var tvStatus: TextView
@@ -94,19 +96,82 @@ class MainActivity : Activity() {
         banner.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         tabFollow.setOnClickListener { showTab("follow") }
         tabStory.setOnClickListener { showTab("story") }
+        secLike = findViewById(R.id.secLike)
+        tabLike = findViewById(R.id.tabLike)
+        tabLike.setOnClickListener { showTab("like") }
 
         bindFollow()
         bindStory()
+        bindLike()
         showTab(StoryStore.tab)
     }
 
     private fun showTab(t: String) {
         StoryStore.tab = t
-        val story = t == "story"
-        secFollow.visibility = if (story) View.GONE else View.VISIBLE
-        secStory.visibility = if (story) View.VISIBLE else View.GONE
-        tabFollow.setBackgroundResource(if (story) R.drawable.bg_card else R.drawable.bg_purple)
-        tabStory.setBackgroundResource(if (story) R.drawable.bg_purple else R.drawable.bg_card)
+        secFollow.visibility = if (t == "follow") View.VISIBLE else View.GONE
+        secStory.visibility = if (t == "story") View.VISIBLE else View.GONE
+        secLike.visibility = if (t == "like") View.VISIBLE else View.GONE
+        tabFollow.setBackgroundResource(if (t == "follow") R.drawable.bg_purple else R.drawable.bg_card)
+        tabStory.setBackgroundResource(if (t == "story") R.drawable.bg_purple else R.drawable.bg_card)
+        tabLike.setBackgroundResource(if (t == "like") R.drawable.bg_purple else R.drawable.bg_card)
+    }
+
+    // ================= LIKE =================
+    private fun bindLike() {
+        val link = findViewById<EditText>(R.id.etLPost)
+        val rg = findViewById<RadioGroup>(R.id.rgLSrc)
+        link.setText(StoryStore.lkLink)
+        rg.check(when (StoryStore.lkSrc) { "comments" -> R.id.rbLComments; "both" -> R.id.rbLBoth; else -> R.id.rbLLikers })
+        findViewById<CheckBox>(R.id.cbLPosts).isChecked = StoryStore.lkPosts
+        findViewById<CheckBox>(R.id.cbLStories).isChecked = StoryStore.lkStories
+        findViewById<EditText>(R.id.etLStoryLikes).setText(StoryStore.lkStoryLikes.toString())
+        findViewById<EditText>(R.id.etLWatch).setText(StoryStore.lkWatch.toString())
+        findViewById<EditText>(R.id.etLMax).setText(StoryStore.lkMax.toString())
+        findViewById<EditText>(R.id.etLMin).setText(StoryStore.lkMin.toString())
+        findViewById<EditText>(R.id.etLMaxD).setText(StoryStore.lkMaxD.toString())
+        findViewById<Button>(R.id.btnLStart).setOnClickListener { likeStartPressed() }
+        findViewById<Button>(R.id.btnLStop).setOnClickListener { stopPressed() }
+        findViewById<Button>(R.id.btnLPause).setOnClickListener { service()?.pause() ?: toast("Xidmət işləmir") }
+        findViewById<Button>(R.id.btnLResume).setOnClickListener { service()?.resume() ?: toast("Xidmət işləmir") }
+        findViewById<Button>(R.id.btnLDiag).setOnClickListener { saveLikeFields(); exportDiag("story", 4) }
+        findViewById<Button>(R.id.btnLClear).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setMessage("İşlənmiş istifadəçilərin yaddaşı silinsin? (Bunlardan sonra eyni adamlar yenidən işlənə bilər)")
+                .setPositiveButton("Bəli") { _, _ -> StoryStore.clearLike() }
+                .setNegativeButton("Xeyr", null)
+                .show()
+        }
+    }
+
+    private fun saveLikeFields() {
+        StoryStore.lkLink = findViewById<EditText>(R.id.etLPost).text.toString().trim()
+        StoryStore.lkSrc = when (findViewById<RadioGroup>(R.id.rgLSrc).checkedRadioButtonId) {
+            R.id.rbLComments -> "comments"; R.id.rbLBoth -> "both"; else -> "likers"
+        }
+        StoryStore.lkPosts = findViewById<CheckBox>(R.id.cbLPosts).isChecked
+        StoryStore.lkStories = findViewById<CheckBox>(R.id.cbLStories).isChecked
+        StoryStore.lkStoryLikes = intOf(findViewById(R.id.etLStoryLikes), 2).coerceIn(0, 100)
+        StoryStore.lkWatch = intOf(findViewById(R.id.etLWatch), 4).coerceIn(1, 60)
+        StoryStore.lkMax = intOf(findViewById(R.id.etLMax), 20).coerceAtLeast(0)
+        val mn = intOf(findViewById(R.id.etLMin), 20).coerceAtLeast(2)
+        StoryStore.lkMin = mn
+        StoryStore.lkMaxD = maxOf(mn, intOf(findViewById(R.id.etLMaxD), 40))
+    }
+
+    private fun likeStartPressed() {
+        if (!accessibilityOn()) {
+            toast("Əvvəlcə Giriş xidmətini aktiv edin")
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        val s = service()
+        if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
+        if (Store.state == "paused") { s.resume(); return }
+        if (Store.state == "running") { toast("Artıq işləyir"); return }
+        saveLikeFields()
+        if (!StoryStore.lkPosts && !StoryStore.lkStories) { toast("Ən azı post və ya stori seçin"); return }
+        val err = s.startLikes()
+        if (err != null) toast(err)
     }
 
     // ================= FOLLOW =================
@@ -305,6 +370,7 @@ class MainActivity : Activity() {
         super.onPause()
         h.removeCallbacks(tick)
         saveStoryFields()
+        saveLikeFields()
     }
 
     private fun service(): FollowService? = FollowService.instance
@@ -348,6 +414,13 @@ class MainActivity : Activity() {
             shownVersion = Store.version
             adapter.notifyDataSetChanged()
         }
+
+        // like
+        findViewById<TextView>(R.id.tvLStatus).text = if (Store.mode == "story" || Store.state == "idle") st else "Follow bölməsi işləyir"
+        findViewById<TextView>(R.id.tvLUsers).text = "${StoryStore.lkUsers}\nİstifadəçi"
+        findViewById<TextView>(R.id.tvLStories).text = "${StoryStore.lkStoryLiked}/${StoryStore.lkSeen}\nStori bəy./bax."
+        findViewById<TextView>(R.id.tvLPosts).text = "${StoryStore.lkPostLiked}\nPost bəyənmə"
+        findViewById<TextView>(R.id.tvLFail).text = "${StoryStore.lkFails + StoryStore.actionFails}\nProblem"
 
         // stori
         tvSStatus.text = if (Store.mode == "story" || Store.state == "idle") st else "Follow bölməsi işləyir"

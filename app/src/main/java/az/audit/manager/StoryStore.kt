@@ -19,6 +19,16 @@ object StoryStore {
         var commented = 0
     }
 
+    /** LIKE tabı işləyəndə true: parametrlər LIKE tabından oxunur, stori siyahısına toxunulmur. */
+    @Volatile var likeMode = false
+    @Volatile var lkUsers = 0
+    @Volatile var lkSeen = 0
+    @Volatile var lkStoryLiked = 0
+    @Volatile var lkPostLiked = 0
+    @Volatile var lkFails = 0
+    private var tmpT: Target? = null
+    private val lkDoneSet = HashSet<String>()
+
     val targets = ArrayList<Target>()
     private val index = HashMap<String, Target>()
 
@@ -35,6 +45,7 @@ object StoryStore {
         prefs = app.getSharedPreferences("story_settings", Context.MODE_PRIVATE)
         file = File(app.filesDir, "stories.tsv")
         load()
+        lkDoneSet.addAll(prefs?.getStringSet("lkDone", emptySet()) ?: emptySet())
         ready = true
     }
 
@@ -74,6 +85,11 @@ object StoryStore {
     }
 
     fun ensure(name: String): Target {
+        if (likeMode) {
+            val c = tmpT
+            if (c != null && c.name == name) return c
+            return Target(name).also { tmpT = it }
+        }
         val old = index[name]
         if (old != null) return old
         val t = Target(name)
@@ -84,9 +100,17 @@ object StoryStore {
     }
 
     /** Yalnız uğurla baxılanlar təkrar işlənmir; keçilən və uğursuzlar yenidən cəhd oluna bilər. */
-    fun isDone(name: String): Boolean = index[name]?.status == DONE
+    fun isDone(name: String): Boolean =
+        if (likeMode) name in lkDoneSet else index[name]?.status == DONE
+
+    fun clearLike() {
+        lkDoneSet.clear(); lkUsers = 0; lkSeen = 0; lkStoryLiked = 0; lkPostLiked = 0; lkFails = 0
+        prefs?.edit()?.remove("lkDone")?.apply()
+        version++
+    }
 
     fun addAll(names: List<String>): Int {
+        if (likeMode) return 0
         var n = 0
         for (x in names) if (!index.containsKey(x)) { ensure(x); n++ }
         if (n > 0) save()
@@ -94,6 +118,14 @@ object StoryStore {
     }
 
     fun finish(name: String, status: Int, note: String) {
+        if (likeMode) {
+            if (status == DONE || status == SKIP) {
+                lkDoneSet.add(name)
+                prefs?.edit()?.putStringSet("lkDone", HashSet(lkDoneSet))?.apply()
+            }
+            version++
+            return
+        }
         val t = ensure(name)
         t.status = status
         t.note = note
@@ -103,6 +135,13 @@ object StoryStore {
 
     fun bump(name: String?, field: String) {
         if (name == null) return
+        if (likeMode) {
+            when (field) { "seen" -> lkSeen++; "like" -> lkStoryLiked++ }
+            val t = ensure(name)
+            when (field) { "seen" -> t.seen++; "like" -> t.liked++ }
+            version++
+            return
+        }
         val t = ensure(name)
         when (field) {
             "seen" -> t.seen++
@@ -138,16 +177,16 @@ object StoryStore {
 
     /** "following" | "competitor" | "post" */
     var source: String
-        get() = gs("source", "following")
+        get() = if (likeMode) (if (lkSrc == "comments") "comments" else "post") else gs("source", "following")
         set(v) = ss("source", v)
     var competitor: String
         get() = gs("competitor", "")
         set(v) = ss("competitor", v)
     var postLink: String
-        get() = gs("postLink", "")
+        get() = if (likeMode) lkLink else gs("postLink", "")
         set(v) = ss("postLink", v)
     var likeComments: Boolean
-        get() = gb("likeComments", false)
+        get() = if (likeMode) false else gb("likeComments", false)
         set(v) = sb("likeComments", v)
     var commentLikesMax: Int
         get() = gi("commentLikesMax", 30)
@@ -159,13 +198,13 @@ object StoryStore {
     @Volatile var commentLikesOk = 0
 
     var doLike: Boolean
-        get() = gb("doLike", true)
+        get() = if (likeMode) lkStories else gb("doLike", true)
         set(v) = sb("doLike", v)
     var likesPer: Int
-        get() = gi("likesPer", 2)
+        get() = if (likeMode) lkStoryLikes else gi("likesPer", 2)
         set(v) = si("likesPer", v)
     var doComment: Boolean
-        get() = gb("doComment", false)
+        get() = if (likeMode) false else gb("doComment", false)
         set(v) = sb("doComment", v)
     var comments: String
         get() = gs("comments", "")
@@ -174,20 +213,41 @@ object StoryStore {
         get() = gi("commentsPer", 1)
         set(v) = si("commentsPer", v)
     var maxUsers: Int
-        get() = gi("maxUsers", 20)
+        get() = if (likeMode) lkMax else gi("maxUsers", 20)
         set(v) = si("maxUsers", v)
     var watchSec: Int
-        get() = gi("watchSec", 4)
+        get() = if (likeMode) lkWatch else gi("watchSec", 4)
         set(v) = si("watchSec", v)
     var maxCommentsRun: Int
         get() = gi("maxCommentsRun", 15)
         set(v) = si("maxCommentsRun", v)
     var minDelay: Int
-        get() = gi("minDelay", 5)
+        get() = if (likeMode) lkMin else gi("minDelay", 5)
         set(v) = si("minDelay", v)
     var maxDelay: Int
-        get() = gi("maxDelay", 12)
+        get() = if (likeMode) lkMaxD else gi("maxDelay", 12)
         set(v) = si("maxDelay", v)
+    // ---------- LIKE tabı ----------
+    var lkLink: String
+        get() = gs("lkLink", ""); set(v) = ss("lkLink", v)
+    /** "likers" | "comments" | "both" */
+    var lkSrc: String
+        get() = gs("lkSrc", "likers"); set(v) = ss("lkSrc", v)
+    var lkStories: Boolean
+        get() = gb("lkStories", true); set(v) = sb("lkStories", v)
+    var lkStoryLikes: Int
+        get() = gi("lkStoryLikes", 2); set(v) = si("lkStoryLikes", v)
+    var lkPosts: Boolean
+        get() = gb("lkPosts", true); set(v) = sb("lkPosts", v)
+    var lkMax: Int
+        get() = gi("lkMax", 20); set(v) = si("lkMax", v)
+    var lkWatch: Int
+        get() = gi("lkWatch", 4); set(v) = si("lkWatch", v)
+    var lkMin: Int
+        get() = gi("lkMin", 20); set(v) = si("lkMin", v)
+    var lkMaxD: Int
+        get() = gi("lkMaxD", 40); set(v) = si("lkMaxD", v)
+
     var tab: String
         get() = gs("tab", "follow")
         set(v) = ss("tab", v)

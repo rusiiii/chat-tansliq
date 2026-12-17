@@ -52,8 +52,22 @@ class FollowService : AccessibilityService() {
     }
 
     /** Stori bölməsini başladır. Xəta olarsa mətni qaytarır, uğurludursa null. */
+    fun startLikes(): String? {
+        if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
+        queue = null
+        sessionDone = 0; batch = 0; failStreak = 0
+        StoryStore.likeMode = true
+        StoryStore.lkUsers = 0; StoryStore.lkSeen = 0; StoryStore.lkStoryLiked = 0
+        StoryStore.lkPostLiked = 0; StoryStore.lkFails = 0
+        keepAwake(true)
+        val r = storyBot.start()
+        if (r != null || Store.state != "running") { keepAwake(false); StoryStore.likeMode = false }
+        return r
+    }
+
     fun startStories(): String? {
         if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
+        StoryStore.likeMode = false
         queue = null
         sessionDone = 0; batch = 0; failStreak = 0
         keepAwake(true)
@@ -141,6 +155,7 @@ class FollowService : AccessibilityService() {
     }
 
     fun stopAll() {
+        StoryStore.likeMode = false
         h.removeCallbacksAndMessages(null)
         lastTask = null
         keepAwake(false)
@@ -153,6 +168,7 @@ class FollowService : AccessibilityService() {
     }
 
     internal fun finish(msg: String) {
+        StoryStore.likeMode = false
         DiagLog.log(if (Store.mode == "story") "story" else "follow", "DAYANDI: $msg")
         h.removeCallbacksAndMessages(null)
         lastTask = null
