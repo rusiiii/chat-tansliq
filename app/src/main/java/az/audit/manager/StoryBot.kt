@@ -498,7 +498,7 @@ class StoryBot(private val svc: FollowService) {
             val r = Rect()
             for (n in Screen.ordered(root)) {
                 val d = Screen.norm(n.contentDescription)
-                if (!d.contains("double tap to like comment") || d.contains("unlike")) continue
+                if (!d.contains("tap to like comment") || d.contains("unlike")) continue
                 n.getBoundsInScreen(r)
                 if (r.width() <= 0 || r.height() < 30 || r.centerY() < hh * 0.18 || r.centerY() > hh * 0.80) continue
                 val near = avs.minByOrNull { Math.abs(it.second - r.centerY()) }
