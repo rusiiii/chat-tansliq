@@ -227,6 +227,16 @@ object StoryStore {
     var maxDelay: Int
         get() = if (likeMode) lkMaxD else gi("maxDelay", 12)
         set(v) = si("maxDelay", v)
+    // ---------- UNFOLLOW tabı ----------
+    @Volatile var ufDone = 0
+    @Volatile var ufFail = 0
+    var ufCount: Int
+        get() = gi("ufCount", 20); set(v) = si("ufCount", v)
+    var ufMin: Int
+        get() = gi("ufMin", 10); set(v) = si("ufMin", v)
+    var ufMax: Int
+        get() = gi("ufMax", 25); set(v) = si("ufMax", v)
+
     // ---------- LIKE tabı ----------
     var lkLink: String
         get() = gs("lkLink", ""); set(v) = ss("lkLink", v)

@@ -42,6 +42,8 @@ class MainActivity : Activity() {
     private lateinit var tabLike: Button
     private lateinit var secRec: View
     private lateinit var tabRec: Button
+    private lateinit var secUnf: View
+    private lateinit var tabUnf: Button
 
     // follow
     private lateinit var tvStatus: TextView
@@ -104,11 +106,15 @@ class MainActivity : Activity() {
         secRec = findViewById(R.id.secRec)
         tabRec = findViewById(R.id.tabRec)
         tabRec.setOnClickListener { showTab("rec") }
+        secUnf = findViewById(R.id.secUnf)
+        tabUnf = findViewById(R.id.tabUnf)
+        tabUnf.setOnClickListener { showTab("unf") }
 
         bindFollow()
         bindStory()
         bindLike()
         bindRec()
+        bindUnf()
         showTab(StoryStore.tab)
     }
 
@@ -118,10 +124,46 @@ class MainActivity : Activity() {
         secStory.visibility = if (t == "story") View.VISIBLE else View.GONE
         secLike.visibility = if (t == "like") View.VISIBLE else View.GONE
         secRec.visibility = if (t == "rec") View.VISIBLE else View.GONE
+        secUnf.visibility = if (t == "unf") View.VISIBLE else View.GONE
+        tabUnf.setBackgroundResource(if (t == "unf") R.drawable.bg_purple else R.drawable.bg_card)
         tabRec.setBackgroundResource(if (t == "rec") R.drawable.bg_purple else R.drawable.bg_card)
         tabFollow.setBackgroundResource(if (t == "follow") R.drawable.bg_purple else R.drawable.bg_card)
         tabStory.setBackgroundResource(if (t == "story") R.drawable.bg_purple else R.drawable.bg_card)
         tabLike.setBackgroundResource(if (t == "like") R.drawable.bg_purple else R.drawable.bg_card)
+    }
+
+    // ================= UNFOLLOW =================
+    private fun bindUnf() {
+        findViewById<EditText>(R.id.etUfCount).setText(StoryStore.ufCount.toString())
+        findViewById<EditText>(R.id.etUfMin).setText(StoryStore.ufMin.toString())
+        findViewById<EditText>(R.id.etUfMax).setText(StoryStore.ufMax.toString())
+        findViewById<Button>(R.id.btnUStart).setOnClickListener { unfStartPressed() }
+        findViewById<Button>(R.id.btnUStop).setOnClickListener { stopPressed() }
+        findViewById<Button>(R.id.btnUPause).setOnClickListener { service()?.pause() ?: toast("Xidmət işləmir") }
+        findViewById<Button>(R.id.btnUResume).setOnClickListener { service()?.resume() ?: toast("Xidmət işləmir") }
+        findViewById<Button>(R.id.btnUDiag).setOnClickListener { saveUnfFields(); exportDiag("unfollow", 7) }
+    }
+
+    private fun saveUnfFields() {
+        StoryStore.ufCount = intOf(findViewById(R.id.etUfCount), 20).coerceAtLeast(0)
+        val mn = intOf(findViewById(R.id.etUfMin), 10).coerceAtLeast(3)
+        StoryStore.ufMin = mn
+        StoryStore.ufMax = maxOf(mn, intOf(findViewById(R.id.etUfMax), 25))
+    }
+
+    private fun unfStartPressed() {
+        if (!accessibilityOn()) {
+            toast("Əvvəlcə Giriş xidmətini aktiv edin")
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        val s = service()
+        if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
+        if (Store.state == "paused") { s.resume(); return }
+        if (Store.state == "running") { toast("Artıq işləyir"); return }
+        saveUnfFields()
+        val err = s.startUnfollow()
+        if (err != null) toast(err)
     }
 
     // ================= QEYD =================
@@ -410,6 +452,7 @@ class MainActivity : Activity() {
         h.removeCallbacks(tick)
         saveStoryFields()
         saveLikeFields()
+        saveUnfFields()
     }
 
     private fun service(): FollowService? = FollowService.instance
@@ -453,6 +496,11 @@ class MainActivity : Activity() {
             shownVersion = Store.version
             adapter.notifyDataSetChanged()
         }
+
+        // unfollow
+        findViewById<TextView>(R.id.tvUStatus).text = if (Store.mode == "unfollow" || Store.state == "idle") st else "Başqa bölmə işləyir"
+        findViewById<TextView>(R.id.tvUDone).text = "${StoryStore.ufDone}/${StoryStore.ufCount}\nÇıxarılan"
+        findViewById<TextView>(R.id.tvUFail).text = "${StoryStore.ufFail}\nProblem"
 
         // qeyd
         findViewById<TextView>(R.id.tvRStatus).text =
@@ -559,6 +607,12 @@ class MainActivity : Activity() {
                         "keçilən=${Store.profiles.count { it.status == Store.SKIP }}, cins=${Store.gender}, " +
                         "açıq=${Store.allowOpen}, qapalı=${Store.allowPrivate}"
                     writeTo(uri, DiagLog.report("follow", Store.statusText, sum))
+                    toast("Diaqnostika faylı saxlanıldı")
+                }
+                7 -> {
+                    val sum = "çıxarılan=${StoryStore.ufDone}, problem=${StoryStore.ufFail}, say=${StoryStore.ufCount}, " +
+                        "gecikmə=${StoryStore.ufMin}-${StoryStore.ufMax}"
+                    writeTo(uri, DiagLog.report("unfollow", Store.statusText, sum))
                     toast("Diaqnostika faylı saxlanıldı")
                 }
                 6 -> {

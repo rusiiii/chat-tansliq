@@ -52,6 +52,20 @@ class FollowService : AccessibilityService() {
     }
 
     /** Stori bölməsini başladır. Xəta olarsa mətni qaytarır, uğurludursa null. */
+    val unfollowBot: UnfollowBot by lazy { UnfollowBot(this) }
+
+    fun startUnfollow(): String? {
+        if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
+        queue = null
+        sessionDone = 0; batch = 0; failStreak = 0
+        StoryStore.likeMode = false
+        Recorder.stop()
+        keepAwake(true)
+        val r = unfollowBot.start()
+        if (r != null || Store.state != "running") keepAwake(false)
+        return r
+    }
+
     fun startLikes(): String? {
         if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
         queue = null
@@ -153,7 +167,7 @@ class FollowService : AccessibilityService() {
         failStreak = 0
         Store.statusText = "Davam edilir"
         Store.version++
-        DiagLog.log(if (Store.mode == "story") "story" else "follow", "DAVAM edildi")
+        DiagLog.log(if (Store.mode == "story") "story" else if (Store.mode == "unfollow") "unfollow" else "follow", "DAVAM edildi")
         val t = lastTask
         if (t != null) schedule(pausedLeft) { t() }
         else if (Store.mode == "follow") next()
@@ -175,7 +189,7 @@ class FollowService : AccessibilityService() {
 
     internal fun finish(msg: String) {
         StoryStore.likeMode = false
-        DiagLog.log(if (Store.mode == "story") "story" else "follow", "DAYANDI: $msg")
+        DiagLog.log(if (Store.mode == "story") "story" else if (Store.mode == "unfollow") "unfollow" else "follow", "DAYANDI: $msg")
         h.removeCallbacksAndMessages(null)
         lastTask = null
         keepAwake(false)
