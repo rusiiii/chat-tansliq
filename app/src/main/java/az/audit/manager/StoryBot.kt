@@ -127,7 +127,7 @@ class StoryBot(private val svc: FollowService) {
         if (src == "competitor") {
             compName = FileParser.normalize(StoryStore.competitor)
                 ?: return "Rəqib istifadəçi adını düzgün yazın (məs: nike)"
-        } else if (src == "post") {
+        } else if (src == "post" || src == "comments") {
             postPath = svc.parsePostPath(StoryStore.postLink)
                 ?: return "Post linki tanınmadı. Nümunə: instagram.com/p/XXXXXXX/"
         }
@@ -145,6 +145,7 @@ class StoryBot(private val svc: FollowService) {
         framesRun = 0; started = 0; usersDone = 0; commentsRun = 0
         mismatch = 0; emptyFrames = 0; likeFails = 0; likeOff = false; ringTaps = 0; confirmTries = 0
         seeMoreTaps = 0; suggestedOnly = 0; moreFail = 0; lastMoreSeen = 0; afterTapDump = false
+        expansions = 0; expandIgnore.clear(); lastExpandKey = ""; expandRepeat = 0
         lastPhrase = ""
         StoryStore.actionFails = 0
         skipName = compName
@@ -168,6 +169,12 @@ class StoryBot(private val svc: FollowService) {
             }
             Store.statusText = "Rəqib profili açılır"
             later(7000) { openFollowers(0) }
+        } else if (src == "comments") {
+            Store.statusText = "Post açılır"
+            if (!svc.viewUri("https://www.instagram.com/$postPath/")) {
+                svc.finish("Instagram tətbiqi quraşdırılmayıb"); return null
+            }
+            later(7000) { openComments(0) }
         } else {
             Store.statusText = "Post açılır"
             val ok = svc.beginLikersList(postPath!!) { guard { collectStories(0, 0) } }
@@ -343,6 +350,129 @@ class StoryBot(private val svc: FollowService) {
             if (d.isNotEmpty() && followersWords.any { d.endsWith(it) } && d.any { it.isDigit() }) return n
         }
         return null
+    }
+
+    // ---------- mənbə 4: postun şərh yazanları ----------
+    private val commentWords = listOf("comment", "şərh")
+    private val expandWords = listOf(
+        "view replies", "view all replies", "more replies", "more reply", "view more comments",
+        "load more comments", "cavablara bax", "cavabları göstər", "daha çox şərh"
+    )
+
+    private fun isCommentsScreen(root: AccessibilityNodeInfo): Boolean {
+        val h = svc.resources.displayMetrics.heightPixels
+        val r = Rect()
+        for (n in Screen.ordered(root)) {
+            val t = Screen.norm(n.text); val hint = Screen.norm(n.hintText); val d = Screen.norm(n.contentDescription)
+            if (hint.startsWith("add a comment") || t.startsWith("add a comment") || d.startsWith("add a comment")) return true
+            if (t == "comments" || t == "şərhlər") {
+                n.getBoundsInScreen(r)
+                if (r.top < h * 0.7) return true
+            }
+        }
+        return false
+    }
+
+    private fun openComments(tries: Int) {
+        if (!running()) return
+        val root = svc.rootInActiveWindow
+        if (root != null && svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
+        if (root != null) {
+            if (isCommentsScreen(root)) { log("şərh siyahısı açıq"); collectComments(0, 0); return }
+            if (tries == 0) dumpAs(root, "post-open")
+            val btn = commentButton(root)
+            if (btn != null) {
+                log("şərh düyməsi basılır (cəhd ${tries + 1})")
+                if (tries % 2 == 0) svc.tapAt(btn) else svc.clickNode(btn)
+                later(3000) { openComments(tries + 1) }
+                return
+            }
+            if (tries == 2 || tries == 4) svc.swipeFrac(0.70f, 0.45f, 400)
+        }
+        if (tries >= 8) {
+            if (root != null) { dump(root); dumpAs(root, "comments-fail") }
+            svc.finish("Şərh siyahısı açılmadı. Diaqnostika düyməsinə basıb faylı göndərin. Şərhləri özünüz açıb da START basa bilərsiniz.")
+            return
+        }
+        Store.statusText = "Şərh siyahısı açılır (${tries + 1}/9)"
+        Store.version++
+        later(2500) { openComments(tries + 1) }
+    }
+
+    private fun commentButton(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val h = svc.resources.displayMetrics.heightPixels
+        val r = Rect()
+        var best: AccessibilityNodeInfo? = null
+        var bestScore = -1
+        for (n in Screen.ordered(root)) {
+            val d = Screen.norm(n.contentDescription); val t = Screen.norm(n.text)
+            val hit = d == "comment" || d == "şərh" || d.startsWith("comment,") ||
+                (t.startsWith("view all ") && t.contains("comment")) || (t.startsWith("view ") && t.endsWith(" comments")) ||
+                (t.startsWith("bütün ") && t.contains("şərh"))
+            if (!hit) continue
+            n.getBoundsInScreen(r)
+            if (r.width() <= 0 || r.height() <= 0 || r.top < h * 0.10 || r.bottom > h) continue
+            val score = (if (d == "comment") 3 else 1) + (if (n.isClickable) 1 else 0)
+            if (score > bestScore) { bestScore = score; best = n }
+        }
+        return best
+    }
+
+    private var expansions = 0
+    private val expandIgnore = HashSet<String>()
+    private var lastExpandKey = ""
+    private var expandRepeat = 0
+
+    private fun collectComments(scrolls: Int, noNew: Int) {
+        if (!running()) return
+        val root = svc.rootInActiveWindow
+        if (root == null) { later(2000) { collectComments(scrolls, noNew) }; return }
+        if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
+        val hh = svc.resources.displayMetrics.heightPixels
+        val u = Screen.commentUsers(root, hh)
+        if (scrolls == 0 || scrolls == 3) dumpAs(root, "comments-$scrolls")
+        if (scrolls == 0) { dump(root); log("şərhdə istifadəçi: ${u.all.size}, storisi olan: ${u.withStory.size}") }
+
+        var freshAll = 0
+        for (n in u.all) if (seenAll.add(n)) freshAll++
+        for (n in u.withStory) {
+            if (n in inQueue || StoryStore.isDone(n)) continue
+            inQueue.add(n); queue.add(n)
+        }
+        val target = if (StoryStore.maxUsers > 0) StoryStore.maxUsers + 5 else 300
+        Store.statusText = "Şərh yazanlar: ${seenAll.size}, storisi olan: ${queue.size} (sürüşmə: $scrolls)"
+        Store.version++
+
+        // cavabları / əlavə şərhləri açırıq
+        if (expansions < 80) {
+            val r = Rect()
+            for (n in Screen.ordered(root)) {
+                val t = Screen.norm(n.text); val d = Screen.norm(n.contentDescription)
+                val w = expandWords.firstOrNull { t.startsWith(it) || d.startsWith(it) || (t.startsWith("view ") && t.contains("repl")) }
+                if (w == null && !(t.startsWith("view ") && t.contains("repl"))) continue
+                n.getBoundsInScreen(r)
+                if (r.width() <= 0 || r.height() < 20 || r.centerY() < hh * 0.22 || r.centerY() > hh * 0.88) continue
+                val key = "$t@${r.top / 50}"
+                if (key in expandIgnore) continue
+                if (key == lastExpandKey) { expandRepeat++; if (expandRepeat >= 2) { expandIgnore.add(key); continue } }
+                else { lastExpandKey = key; expandRepeat = 0 }
+                expansions++
+                log("açılır: $t")
+                if (expansions == 1) dumpAs(root, "comments-more")
+                svc.tapAt(n)
+                later(2000) { collectComments(scrolls + 1, 0) }
+                return
+            }
+        }
+
+        val stall = if (freshAll == 0) noNew + 1 else 0
+        if (queue.size >= target || stall >= 4 || scrolls >= 250) {
+            log("şərh toplama bitdi: yazan=${seenAll.size}, storisi olan=${queue.size}")
+            beginUsers(root)
+            return
+        }
+        svc.swipeFrac(0.75f, 0.42f, 450)
+        later(2200) { collectComments(scrolls + 1, stall) }
     }
 
     // ---------- mənbə 2 və 3: siyahıdan storisi olanları topla ----------

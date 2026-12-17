@@ -117,6 +117,42 @@ object Screen {
         else Users(everyone.toList(), withStory.toList())
     }
 
+    private val picRe = Regex("profile picture of\\s+([a-z0-9._]+)", RegexOption.IGNORE_CASE)
+    private val picRe2 = Regex("([a-z0-9._]+)['’]s profile picture", RegexOption.IGNORE_CASE)
+
+    /** Şərh siyahısı: avatar təsvirlərindən istifadəçilər, storisi olanlar (View X's story və ya halqa işarəsi). */
+    fun commentUsers(root: AccessibilityNodeInfo, screenH: Int, limitY: Int = Int.MAX_VALUE): Users {
+        class A(val name: String, val y: Int)
+        val avatars = ArrayList<A>()
+        val all = LinkedHashSet<String>()
+        val story = LinkedHashSet<String>()
+        val rings = ArrayList<Int>()
+        val r = Rect()
+        for (n in ordered(root)) {
+            val d = n.contentDescription?.toString()?.trim() ?: continue
+            if (d.isEmpty()) continue
+            n.getBoundsInScreen(r)
+            if (r.width() <= 0 || r.height() <= 0 || r.top < screenH * 0.10 || r.top >= limitY) continue
+            if (ringRe.matches(d)) { rings.add(r.centerY()); continue }
+            val s = storyRe.find(d)
+            if (s != null) {
+                val u = s.groupValues[1].lowercase(Locale.ROOT)
+                all.add(u); story.add(u); continue
+            }
+            val m = profileRe.find(d) ?: picRe.find(d) ?: picRe2.find(d)
+            if (m != null) {
+                val u = m.groupValues[1].lowercase(Locale.ROOT)
+                all.add(u); avatars.add(A(u, r.centerY()))
+            }
+        }
+        val near = (screenH * 0.07).toInt()
+        for (y in rings) {
+            val a = avatars.minByOrNull { Math.abs(it.y - y) } ?: continue
+            if (Math.abs(a.y - y) <= near) story.add(a.name)
+        }
+        return Users(all.toList(), story.toList(), false)
+    }
+
     /** Elementin təsvirindən sahibin adı ("Go to X's profile" / "X's story"). */
     fun ownerFromDesc(d: String): String? {
         val m = ownerRe.find(d) ?: return null

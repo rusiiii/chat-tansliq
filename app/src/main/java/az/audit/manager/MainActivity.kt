@@ -195,6 +195,7 @@ class MainActivity : Activity() {
             when (StoryStore.source) {
                 "competitor" -> R.id.rbSrcCompetitor
                 "post" -> R.id.rbSrcPost
+                "comments" -> R.id.rbSrcComments
                 else -> R.id.rbSrcFollowing
             }
         )
@@ -231,7 +232,8 @@ class MainActivity : Activity() {
 
     private fun updateSourceFields() {
         etCompetitor.visibility = if (rgSource.checkedRadioButtonId == R.id.rbSrcCompetitor) View.VISIBLE else View.GONE
-        etStoryPost.visibility = if (rgSource.checkedRadioButtonId == R.id.rbSrcPost) View.VISIBLE else View.GONE
+        val sid = rgSource.checkedRadioButtonId
+        etStoryPost.visibility = if (sid == R.id.rbSrcPost || sid == R.id.rbSrcComments) View.VISIBLE else View.GONE
     }
 
     private fun intOf(e: EditText, d: Int): Int = e.text.toString().trim().toIntOrNull() ?: d
@@ -240,6 +242,7 @@ class MainActivity : Activity() {
         StoryStore.source = when (rgSource.checkedRadioButtonId) {
             R.id.rbSrcCompetitor -> "competitor"
             R.id.rbSrcPost -> "post"
+            R.id.rbSrcComments -> "comments"
             else -> "following"
         }
         StoryStore.competitor = etCompetitor.text.toString().trim()

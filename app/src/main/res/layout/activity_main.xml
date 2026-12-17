@@ -395,6 +395,13 @@
                         android:layout_height="wrap_content"
                         android:text="Postu bəyənənlər"
                         android:textColor="#FFFFFF" />
+
+                    <RadioButton
+                        android:id="@+id/rbSrcComments"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Postda şərh yazanlar"
+                        android:textColor="#FFFFFF" />
                 </RadioGroup>
 
                 <EditText
