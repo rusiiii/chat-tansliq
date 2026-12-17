@@ -177,7 +177,7 @@ object StoryStore {
 
     /** "following" | "competitor" | "post" */
     var source: String
-        get() = if (likeMode) (if (lkSrc == "comments") "comments" else "post") else gs("source", "following")
+        get() = if (likeMode) (if (lkSrc == "comments") "comments" else if (lkSrc == "feed") "feed" else "post") else gs("source", "following")
         set(v) = ss("source", v)
     var competitor: String
         get() = gs("competitor", "")

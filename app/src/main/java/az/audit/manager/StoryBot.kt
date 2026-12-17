@@ -3,6 +3,7 @@ package az.audit.manager
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.graphics.Rect
+import java.util.Locale
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -193,6 +194,11 @@ class StoryBot(private val svc: FollowService) {
             }
             Store.statusText = "Rəqib profili açılır"
             later(7000) { openFollowers(0) }
+        } else if (src == "feed") {
+            feedKeys.clear(); feedLiked = 0
+            if (!openHome()) { svc.finish("Instagram tətbiqi quraşdırılmayıb"); return null }
+            Store.statusText = "Ana lent açılır"
+            later(5000) { feedStep(0) }
         } else if (src == "comments") {
             Store.statusText = "Post açılır"
             if (!svc.viewUri("https://www.instagram.com/$postPath/")) {
@@ -808,6 +814,125 @@ class StoryBot(private val svc: FollowService) {
             else finalizeUser(StoryStore.DONE)
         }
         afterUser()
+    }
+
+    // ---------- LIKE tabı: ana lentdəki postları (foto, video, reels) bəyənmək ----------
+    private val feedKeys = HashSet<String>()
+    private var feedLiked = 0
+    private val mediaRe = Regex("(photo|video|reel|carousel|post)")
+    private val feedAdWords = listOf("sponsored", "sponsorlu", "реклама", "reklam")
+
+    private fun feedStep(tries: Int) {
+        if (!running()) return
+        val root = svc.rootInActiveWindow
+        if (root != null && svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
+        val onFeed = root != null && Screen.ordered(root).any {
+            val d = Screen.norm(it.contentDescription)
+            d == "instagram home feed" || d == "reels tray container"
+        }
+        if (!onFeed) {
+            if (tries >= 6) {
+                if (root != null) dumpAs(root, "lent-acilmadi")
+                svc.finish("Ana lent açılmadı. Diaqnostika düyməsinə basıb faylı göndərin."); return
+            }
+            if (root != null) homeTab(root)?.let { if (tries % 2 == 0) svc.tapAt(it) else svc.clickNode(it) }
+            if (tries == 3) openHome()
+            later(2500) { feedStep(tries + 1) }
+            return
+        }
+        log("ana lent açıq")
+        feedLoop(0, 0)
+    }
+
+    private fun feedMedia(root: AccessibilityNodeInfo, heart: AccessibilityNodeInfo): String? {
+        val hr = Rect(); heart.getBoundsInScreen(hr)
+        val r = Rect()
+        var best: String? = null
+        var bestGap = Int.MAX_VALUE
+        for (n in Screen.ordered(root)) {
+            val d = n.contentDescription?.toString() ?: continue
+            val dl = d.lowercase(Locale.ROOT)
+            if (!dl.contains(" by ") || !mediaRe.containsMatchIn(dl)) continue
+            if (!(dl.contains(" likes") || dl.contains(" like,") || dl.contains(" comment"))) continue
+            n.getBoundsInScreen(r)
+            val gap = hr.centerY() - r.bottom
+            if (gap < -60 || gap > 320) continue
+            if (gap < bestGap) { bestGap = gap; best = d }
+        }
+        return best
+    }
+
+    private fun feedLoop(scrolls: Int, stall: Int) {
+        if (!running()) return
+        val root = svc.rootInActiveWindow
+        if (root == null) { later(2000) { feedLoop(scrolls, stall) }; return }
+        if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
+        if (scrolls == 0) { dump(root); dumpAs(root, "lent-0") }
+        if (StoryStore.maxUsers > 0 && feedLiked >= StoryStore.maxUsers) {
+            finishRun("Seçilmiş say tamamlandı: $feedLiked post bəyənildi"); return
+        }
+        val hh = svc.resources.displayMetrics.heightPixels
+        val r = Rect()
+        var added = 0
+        val hearts = Screen.ordered(root).filter {
+            val d = Screen.norm(it.contentDescription)
+            (d == "like" || d == "liked") && it.isVisibleToUser
+        }.sortedBy { val b = Rect(); it.getBoundsInScreen(b); b.top }
+        for (n in hearts) {
+            n.getBoundsInScreen(r)
+            if (r.width() < 30 || r.height() < 30 || r.centerY() < hh * 0.16 || r.centerY() > hh * 0.88) continue
+            val media = feedMedia(root, n)
+            if (media == null) continue
+            val key = media.substringBefore(",").trim()
+            if (key in feedKeys) continue
+            feedKeys.add(key); added++
+            val dl = media.lowercase(Locale.ROOT)
+            if (feedAdWords.any { dl.contains(it) }) { log("reklam post keçildi"); continue }
+            if (Screen.norm(n.contentDescription) == "liked") { log("artıq bəyənilib: $key"); continue }
+            val y = r.centerY()
+            svc.tapAt(n)
+            log("post bəyənilir: $key")
+            Store.statusText = "Lent: $feedLiked bəyənmə"
+            Store.version++
+            later(2000) { feedVerify(y, key, 0, false, scrolls) }
+            return
+        }
+        if (added == 0) {
+            if (stall >= 8 || scrolls >= 400) {
+                finishRun("Lent bitdi: $feedLiked post bəyənildi"); return
+            }
+        }
+        svc.swipeFrac(0.80f, 0.32f, 550)
+        later(2200) { feedLoop(scrolls + 1, if (added == 0) stall + 1 else 0) }
+    }
+
+    private fun feedVerify(y: Int, key: String, n: Int, retried: Boolean, scrolls: Int) {
+        if (!running()) return
+        val root = svc.rootInActiveWindow
+        val r = Rect()
+        val liked = root != null && Screen.ordered(root).any {
+            val d = Screen.norm(it.contentDescription)
+            if (d != "liked") false else { it.getBoundsInScreen(r); Math.abs(r.centerY() - y) < 220 }
+        }
+        if (liked) {
+            feedLiked++
+            StoryStore.lkPostLiked++; StoryStore.lkUsers++
+            StoryStore.version++
+            log("post bəyənildi ($feedLiked): $key")
+            later(randomDelayMs()) { feedLoop(scrolls, 0) }
+            return
+        }
+        if (n < 2) { later(1500) { feedVerify(y, key, n + 1, retried, scrolls) }; return }
+        if (!retried && root != null) {
+            val h = Screen.ordered(root).firstOrNull {
+                val d = Screen.norm(it.contentDescription)
+                if (d != "like") false else { it.getBoundsInScreen(r); Math.abs(r.centerY() - y) < 220 }
+            }
+            if (h != null) { log("lent like toxunuşu çatmayıb, bir dəfə təkrar"); svc.tapAt(h); later(2500) { feedVerify(y, key, 0, true, scrolls) }; return }
+        }
+        actionFail("Lent like təsdiqlənmədi: $key", root, "lent-like-fail")
+        StoryStore.lkFails++
+        later(randomDelayMs()) { feedLoop(scrolls, 0) }
     }
 
     // ---------- LIKE tabı: profilin ən yeni postunu bəyənmək ----------

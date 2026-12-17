@@ -159,7 +159,7 @@ class MainActivity : Activity() {
         val link = findViewById<EditText>(R.id.etLPost)
         val rg = findViewById<RadioGroup>(R.id.rgLSrc)
         link.setText(StoryStore.lkLink)
-        rg.check(when (StoryStore.lkSrc) { "comments" -> R.id.rbLComments; "both" -> R.id.rbLBoth; else -> R.id.rbLLikers })
+        rg.check(when (StoryStore.lkSrc) { "comments" -> R.id.rbLComments; "both" -> R.id.rbLBoth; "feed" -> R.id.rbLFeed; else -> R.id.rbLLikers })
         findViewById<CheckBox>(R.id.cbLPosts).isChecked = StoryStore.lkPosts
         findViewById<CheckBox>(R.id.cbLStories).isChecked = StoryStore.lkStories
         findViewById<EditText>(R.id.etLStoryLikes).setText(StoryStore.lkStoryLikes.toString())
@@ -184,7 +184,7 @@ class MainActivity : Activity() {
     private fun saveLikeFields() {
         StoryStore.lkLink = findViewById<EditText>(R.id.etLPost).text.toString().trim()
         StoryStore.lkSrc = when (findViewById<RadioGroup>(R.id.rgLSrc).checkedRadioButtonId) {
-            R.id.rbLComments -> "comments"; R.id.rbLBoth -> "both"; else -> "likers"
+            R.id.rbLComments -> "comments"; R.id.rbLBoth -> "both"; R.id.rbLFeed -> "feed"; else -> "likers"
         }
         StoryStore.lkPosts = findViewById<CheckBox>(R.id.cbLPosts).isChecked
         StoryStore.lkStories = findViewById<CheckBox>(R.id.cbLStories).isChecked
@@ -207,7 +207,8 @@ class MainActivity : Activity() {
         if (Store.state == "paused") { s.resume(); return }
         if (Store.state == "running") { toast("Artıq işləyir"); return }
         saveLikeFields()
-        if (!StoryStore.lkPosts && !StoryStore.lkStories) { toast("Ən azı post və ya stori seçin"); return }
+        if (StoryStore.lkSrc != "feed" && !StoryStore.lkPosts && !StoryStore.lkStories) { toast("Ən azı post və ya stori seçin"); return }
+        if (StoryStore.lkSrc != "feed" && StoryStore.lkLink.isEmpty()) { toast("Əvvəlcə post linkini yapışdırın"); return }
         val err = s.startLikes()
         if (err != null) toast(err)
     }

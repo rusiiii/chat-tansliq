@@ -981,6 +981,7 @@
                     <RadioButton android:id="@+id/rbLLikers" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Bəyənən" android:textColor="#FFFFFF" />
                     <RadioButton android:id="@+id/rbLComments" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Şərh yazan" android:textColor="#FFFFFF" />
                     <RadioButton android:id="@+id/rbLBoth" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Hər ikisi" android:textColor="#FFFFFF" />
+                    <RadioButton android:id="@+id/rbLFeed" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Ana lent" android:textColor="#FFFFFF" />
                 </RadioGroup>
             </LinearLayout>
             <LinearLayout
