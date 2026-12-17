@@ -5,6 +5,8 @@
         <package android:name="com.instagram.android" />
     </queries>
 
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

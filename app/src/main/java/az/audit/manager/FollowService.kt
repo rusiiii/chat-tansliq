@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import java.util.Calendar
@@ -55,7 +56,33 @@ class FollowService : AccessibilityService() {
         if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
         queue = null
         sessionDone = 0; batch = 0; failStreak = 0
-        return storyBot.start()
+        keepAwake(true)
+        val r = storyBot.start()
+        if (r != null || Store.state != "running") keepAwake(false)
+        return r
+    }
+
+    private var wake: PowerManager.WakeLock? = null
+
+    /** İş gedərkən ekran sönməsin (kilid ekranı Instagram-ı kəsirdi). */
+    @Suppress("DEPRECATION")
+    internal fun keepAwake(on: Boolean) {
+        try {
+            if (on) {
+                if (wake == null) {
+                    val pm = getSystemService(POWER_SERVICE) as PowerManager
+                    wake = pm.newWakeLock(
+                        PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                        "auditoriya:run"
+                    )
+                }
+                val w = wake!!
+                if (!w.isHeld) w.acquire(4 * 3600 * 1000L)
+            } else {
+                wake?.let { if (it.isHeld) it.release() }
+            }
+        } catch (e: Exception) {
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
@@ -70,6 +97,7 @@ class FollowService : AccessibilityService() {
     // ---------- idarəetmə ----------
     fun start() {
         if (Store.state == "running") return
+        keepAwake(true)
         sessionDone = 0; batch = 0; failStreak = 0
         queue = null
         Store.mode = "follow"
@@ -92,6 +120,7 @@ class FollowService : AccessibilityService() {
         pausedLeft = (lastDue - System.currentTimeMillis()).coerceIn(600L, 3_600_000L)
         h.removeCallbacksAndMessages(null)
         Store.state = "paused"
+        keepAwake(false)
         Store.statusText = "Fasilədə"
         Store.nextAt = 0
         Store.version++
@@ -99,6 +128,7 @@ class FollowService : AccessibilityService() {
 
     fun resume() {
         if (Store.state != "paused") return
+        keepAwake(true)
         Store.state = "running"
         failStreak = 0
         Store.statusText = "Davam edilir"
@@ -113,6 +143,7 @@ class FollowService : AccessibilityService() {
     fun stopAll() {
         h.removeCallbacksAndMessages(null)
         lastTask = null
+        keepAwake(false)
         Store.state = "idle"
         Store.statusText = "Dayandırıldı"
         queue = null
@@ -125,6 +156,7 @@ class FollowService : AccessibilityService() {
         DiagLog.log(if (Store.mode == "story") "story" else "follow", "DAYANDI: $msg")
         h.removeCallbacksAndMessages(null)
         lastTask = null
+        keepAwake(false)
         Store.state = "idle"
         Store.statusText = msg
         queue = null
@@ -178,6 +210,7 @@ class FollowService : AccessibilityService() {
         val path = parsePostPath(link) ?: return false
         sessionDone = 0; batch = 0; failStreak = 0
         queue = HashSet()
+        keepAwake(true)
         Store.mode = "follow"
         Store.state = "running"
         Store.statusText = "Post açılır"
