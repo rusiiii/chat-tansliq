@@ -69,6 +69,17 @@
                 android:text="LIKE"
                 android:textColor="#FFFFFF"
                 android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/tabRec"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_margin="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card"
+                android:text="QEYD"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- ======================= FOLLOW BÖLMƏSİ ======================= -->
@@ -1034,6 +1045,43 @@
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
                 <Button android:id="@+id/btnLClear" android:layout_width="0dp" android:layout_height="46dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Siyahını təmizlə" android:textColor="#B79CFF" android:textSize="12sp" android:textAllCaps="false" />
                 <Button android:id="@+id/btnLDiag" android:layout_width="0dp" android:layout_height="46dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Diaqnostika" android:textColor="#B79CFF" android:textSize="12sp" android:textAllCaps="false" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ======================= QEYD BÖLMƏSİ ======================= -->
+        <LinearLayout
+            android:id="@+id/secRec"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_card"
+                android:padding="12dp"
+                android:text="Instagram funksiyalarının ekran quruluşlarını və sizin toxunuşlarınızı qeyd edir. START basın, Instagram-a keçin və hər bölməni (post, şərh, stori, profil, mesajlar, axtarış, reels və s.) əl ilə gəzin. Proqram heç nəyə özü basmır. Mesaj ekranlarında mətn və adlar fayla yazılmır, yalnız düymələr və sahələr. Parol ekranlarında da mətn yazılmır. Qeyd bitəndə Instagram-dan çıxıb bura qayıdın, STOP basın və faylı saxlayın."
+                android:textColor="#D0D0DC"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tvRStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Hazırdır"
+                android:textColor="#B79CFF"
+                android:textSize="15sp" />
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                <Button android:id="@+id/btnRStart" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_purple" android:text="START" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" />
+                <Button android:id="@+id/btnRStop" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_white" android:text="STOP" android:textColor="#0B0B0F" android:textSize="24sp" android:textStyle="bold" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Button android:id="@+id/btnRSave" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Faylı saxla" android:textAllCaps="false" android:textColor="#FFFFFF" />
+                <Button android:id="@+id/btnRClear" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Sil" android:textAllCaps="false" android:textColor="#B79CFF" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

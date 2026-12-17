@@ -40,6 +40,8 @@ class MainActivity : Activity() {
     private lateinit var tabStory: Button
     private lateinit var secLike: View
     private lateinit var tabLike: Button
+    private lateinit var secRec: View
+    private lateinit var tabRec: Button
 
     // follow
     private lateinit var tvStatus: TextView
@@ -99,10 +101,14 @@ class MainActivity : Activity() {
         secLike = findViewById(R.id.secLike)
         tabLike = findViewById(R.id.tabLike)
         tabLike.setOnClickListener { showTab("like") }
+        secRec = findViewById(R.id.secRec)
+        tabRec = findViewById(R.id.tabRec)
+        tabRec.setOnClickListener { showTab("rec") }
 
         bindFollow()
         bindStory()
         bindLike()
+        bindRec()
         showTab(StoryStore.tab)
     }
 
@@ -111,9 +117,41 @@ class MainActivity : Activity() {
         secFollow.visibility = if (t == "follow") View.VISIBLE else View.GONE
         secStory.visibility = if (t == "story") View.VISIBLE else View.GONE
         secLike.visibility = if (t == "like") View.VISIBLE else View.GONE
+        secRec.visibility = if (t == "rec") View.VISIBLE else View.GONE
+        tabRec.setBackgroundResource(if (t == "rec") R.drawable.bg_purple else R.drawable.bg_card)
         tabFollow.setBackgroundResource(if (t == "follow") R.drawable.bg_purple else R.drawable.bg_card)
         tabStory.setBackgroundResource(if (t == "story") R.drawable.bg_purple else R.drawable.bg_card)
         tabLike.setBackgroundResource(if (t == "like") R.drawable.bg_purple else R.drawable.bg_card)
+    }
+
+    // ================= QEYD =================
+    private fun bindRec() {
+        findViewById<Button>(R.id.btnRStart).setOnClickListener {
+            if (!accessibilityOn()) {
+                toast("Əvvəlcə Giriş xidmətini aktiv edin")
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                return@setOnClickListener
+            }
+            if (Store.state != "idle") { toast("Əvvəlcə işləyən bölməni dayandırın"); return@setOnClickListener }
+            Recorder.start()
+            toast("Qeyd başladı. İndi Instagram-a keçib funksiyaları gəzin")
+        }
+        findViewById<Button>(R.id.btnRStop).setOnClickListener { Recorder.stop(); toast("Qeyd dayandı") }
+        findViewById<Button>(R.id.btnRSave).setOnClickListener {
+            if (Recorder.screensNew == 0) { toast("Qeyd olunmuş ekran yoxdur"); return@setOnClickListener }
+            val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            i.addCategory(Intent.CATEGORY_OPENABLE)
+            i.type = "text/plain"
+            i.putExtra(Intent.EXTRA_TITLE, "qeyd_${stamp()}.txt")
+            startActivityForResult(i, 6)
+        }
+        findViewById<Button>(R.id.btnRClear).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setMessage("Qeyd olunmuş hər şey silinsin?")
+                .setPositiveButton("Bəli") { _, _ -> Recorder.clear() }
+                .setNegativeButton("Xeyr", null)
+                .show()
+        }
     }
 
     // ================= LIKE =================
@@ -415,6 +453,11 @@ class MainActivity : Activity() {
             adapter.notifyDataSetChanged()
         }
 
+        // qeyd
+        findViewById<TextView>(R.id.tvRStatus).text =
+            (if (Recorder.active) "● QEYD GEDİR" else "Qeyd dayanıb") +
+                "\nEkran: ${Recorder.screensNew}, toxunuş: ${Recorder.clicks}, DM ekranı: ${Recorder.dmScreens}, ölçü: ${Recorder.sizeKb} KB"
+
         // like
         findViewById<TextView>(R.id.tvLStatus).text = if (Store.mode == "story" || Store.state == "idle") st else "Follow bölməsi işləyir"
         findViewById<TextView>(R.id.tvLUsers).text = "${StoryStore.lkUsers}\nİstifadəçi"
@@ -516,6 +559,10 @@ class MainActivity : Activity() {
                         "açıq=${Store.allowOpen}, qapalı=${Store.allowPrivate}"
                     writeTo(uri, DiagLog.report("follow", Store.statusText, sum))
                     toast("Diaqnostika faylı saxlanıldı")
+                }
+                6 -> {
+                    writeTo(uri, Recorder.report())
+                    toast("Qeyd faylı saxlanıldı")
                 }
                 4 -> {
                     val sum = "mənbə=${StoryStore.source}, istifadəçi=${StoryStore.users}, " +

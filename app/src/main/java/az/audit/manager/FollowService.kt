@@ -59,6 +59,7 @@ class FollowService : AccessibilityService() {
         StoryStore.likeMode = true
         StoryStore.lkUsers = 0; StoryStore.lkSeen = 0; StoryStore.lkStoryLiked = 0
         StoryStore.lkPostLiked = 0; StoryStore.lkFails = 0
+        Recorder.stop()
         keepAwake(true)
         val r = storyBot.start()
         if (r != null || Store.state != "running") { keepAwake(false); StoryStore.likeMode = false }
@@ -70,6 +71,7 @@ class FollowService : AccessibilityService() {
         StoryStore.likeMode = false
         queue = null
         sessionDone = 0; batch = 0; failStreak = 0
+        Recorder.stop()
         keepAwake(true)
         val r = storyBot.start()
         if (r != null || Store.state != "running") keepAwake(false)
@@ -99,7 +101,9 @@ class FollowService : AccessibilityService() {
         }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event != null && Recorder.active) Recorder.onEvent(this, event)
+    }
     override fun onInterrupt() {}
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -111,6 +115,7 @@ class FollowService : AccessibilityService() {
     // ---------- idarəetmə ----------
     fun start() {
         if (Store.state == "running") return
+        Recorder.stop()
         keepAwake(true)
         sessionDone = 0; batch = 0; failStreak = 0
         queue = null
@@ -142,6 +147,7 @@ class FollowService : AccessibilityService() {
 
     fun resume() {
         if (Store.state != "paused") return
+        Recorder.stop()
         keepAwake(true)
         Store.state = "running"
         failStreak = 0
@@ -226,6 +232,7 @@ class FollowService : AccessibilityService() {
         val path = parsePostPath(link) ?: return false
         sessionDone = 0; batch = 0; failStreak = 0
         queue = HashSet()
+        Recorder.stop()
         keepAwake(true)
         Store.mode = "follow"
         Store.state = "running"
