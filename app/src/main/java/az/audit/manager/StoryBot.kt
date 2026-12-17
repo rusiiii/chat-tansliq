@@ -364,6 +364,7 @@ class StoryBot(private val svc: FollowService) {
         val r = Rect()
         var replyBtn = false
         var addC = false
+        var likeBtns = 0
         for (n in Screen.ordered(root)) {
             val t = Screen.norm(n.text); val hint = Screen.norm(n.hintText); val d = Screen.norm(n.contentDescription)
             if (t == "comments" || t == "şərhlər") {
@@ -371,9 +372,11 @@ class StoryBot(private val svc: FollowService) {
                 if (r.top < h * 0.30) return true
             }
             if (t == "reply" || d == "reply" || d.contains("double tap to like comment")) replyBtn = true
+            if (d.contains("tap to like comment") || d.contains("tap to unlike comment")) likeBtns++
+            if (hint.startsWith("what do you think") || t.startsWith("what do you think")) addC = true
             if (hint.startsWith("add a comment") || t.startsWith("add a comment") || d.startsWith("add a comment")) addC = true
         }
-        return replyBtn && addC
+        return (replyBtn && addC) || likeBtns >= 2
     }
 
     private fun openComments(tries: Int) {
@@ -510,16 +513,23 @@ class StoryBot(private val svc: FollowService) {
                 Store.statusText = "Şərhlər bəyənilir: ${StoryStore.commentLikesOk}/${StoryStore.commentLikesMax}"
                 Store.version++
                 val gap = randomDelayMs()
-                later(1600) {
-                    val rt = svc.rootInActiveWindow
-                    val ok = rt != null && Screen.ordered(rt).any {
+                fun liked(): Boolean {
+                    val rt = svc.rootInActiveWindow ?: return false
+                    return Screen.ordered(rt).any {
                         val dd = Screen.norm(it.contentDescription)
                         if (!(dd.contains("unlike comment") || dd.startsWith("liked"))) false
-                        else { val b = Rect(); it.getBoundsInScreen(b); Math.abs(b.centerY() - y) < 160 }
+                        else { val b = Rect(); it.getBoundsInScreen(b); Math.abs(b.centerY() - y) < 200 }
                     }
-                    if (ok) { StoryStore.commentLikesOk++; StoryStore.version++ }
-                    else actionFail("Şərh bəyənməsi təsdiqlənmədi (@$who)", rt, "comment-like-fail")
-                    later(gap) { collectComments(scrolls, 0) }
+                }
+                later(2200) {
+                    if (liked()) {
+                        StoryStore.commentLikesOk++; StoryStore.version++
+                        later(gap) { collectComments(scrolls, 0) }
+                    } else later(2200) {
+                        if (liked()) { StoryStore.commentLikesOk++; StoryStore.version++ }
+                        else actionFail("Şərh bəyənməsi təsdiqlənmədi (@$who)", svc.rootInActiveWindow, "comment-like-fail")
+                        later(gap) { collectComments(scrolls, 0) }
+                    }
                 }
                 return
             }
