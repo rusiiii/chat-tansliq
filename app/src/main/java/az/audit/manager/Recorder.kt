@@ -132,11 +132,20 @@ object Recorder {
         return if (k.length <= 24 && k in ui) s else "[#${s.length}]"
     }
 
+    private fun topOf(n: AccessibilityNodeInfo): AccessibilityNodeInfo {
+        var cur = n
+        var k = 0
+        while (k < 40) {
+            val par = cur.parent ?: break
+            cur = par
+            k++
+        }
+        return cur
+    }
+
     private fun describe(e: AccessibilityEvent): String {
         val src = e.source
-        val dm = src?.let { r -> var p: AccessibilityNodeInfo? = r; var top = r; var k = 0
-            while (p?.parent != null && k < 40) { p = p.parent; if (p != null) top = p; k++ }
-            isDm(top) } ?: false
+        val dm = if (src != null) isDm(topOf(src)) else false
         val r = Rect()
         val sb = StringBuilder()
         if (src != null) {
