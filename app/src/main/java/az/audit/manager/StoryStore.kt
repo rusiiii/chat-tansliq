@@ -146,6 +146,18 @@ object StoryStore {
     var postLink: String
         get() = gs("postLink", "")
         set(v) = ss("postLink", v)
+    var likeComments: Boolean
+        get() = gb("likeComments", false)
+        set(v) = sb("likeComments", v)
+    var commentLikesMax: Int
+        get() = gi("commentLikesMax", 30)
+        set(v) = si("commentLikesMax", v)
+    var storiesAfter: Boolean
+        get() = gb("storiesAfter", true)
+        set(v) = sb("storiesAfter", v)
+    @Volatile var commentLikesTried = 0
+    @Volatile var commentLikesOk = 0
+
     var doLike: Boolean
         get() = gb("doLike", true)
         set(v) = sb("doLike", v)

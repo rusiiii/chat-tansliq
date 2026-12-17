@@ -145,7 +145,7 @@ class StoryBot(private val svc: FollowService) {
         framesRun = 0; started = 0; usersDone = 0; commentsRun = 0
         mismatch = 0; emptyFrames = 0; likeFails = 0; likeOff = false; ringTaps = 0; confirmTries = 0
         seeMoreTaps = 0; suggestedOnly = 0; moreFail = 0; lastMoreSeen = 0; afterTapDump = false
-        expansions = 0; expandIgnore.clear(); lastExpandKey = ""; expandRepeat = 0
+        expansions = 0; likedKeys.clear(); StoryStore.commentLikesTried = 0; StoryStore.commentLikesOk = 0; expandIgnore.clear(); lastExpandKey = ""; expandRepeat = 0
         lastPhrase = ""
         StoryStore.actionFails = 0
         skipName = compName
@@ -362,15 +362,18 @@ class StoryBot(private val svc: FollowService) {
     private fun isCommentsScreen(root: AccessibilityNodeInfo): Boolean {
         val h = svc.resources.displayMetrics.heightPixels
         val r = Rect()
+        var replyBtn = false
+        var addC = false
         for (n in Screen.ordered(root)) {
             val t = Screen.norm(n.text); val hint = Screen.norm(n.hintText); val d = Screen.norm(n.contentDescription)
-            if (hint.startsWith("add a comment") || t.startsWith("add a comment") || d.startsWith("add a comment")) return true
             if (t == "comments" || t == "şərhlər") {
                 n.getBoundsInScreen(r)
-                if (r.top < h * 0.7) return true
+                if (r.top < h * 0.30) return true
             }
+            if (t == "reply" || d == "reply" || d.contains("double tap to like comment")) replyBtn = true
+            if (hint.startsWith("add a comment") || t.startsWith("add a comment") || d.startsWith("add a comment")) addC = true
         }
-        return false
+        return replyBtn && addC
     }
 
     private fun openComments(tries: Int) {
@@ -378,8 +381,19 @@ class StoryBot(private val svc: FollowService) {
         val root = svc.rootInActiveWindow
         if (root != null && svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
         if (root != null) {
-            if (isCommentsScreen(root)) { log("şərh siyahısı açıq"); collectComments(0, 0); return }
-            if (tries == 0) dumpAs(root, "post-open")
+            if (isCommentsScreen(root)) {
+                log("şərh siyahısı açıq")
+                if (svc.imeVisible()) closeKeyboard()
+                later(1200) { collectComments(0, 0) }
+                return
+            }
+            if (tries % 3 == 0) dumpAs(root, "post-open-$tries")
+            if (tries == 0 || tries == 4) {
+                val c = Screen.ordered(root).filter {
+                    Screen.norm(it.text).contains("comment") || Screen.norm(it.contentDescription).contains("comment")
+                }.take(6).joinToString(" | ") { "${Screen.norm(it.text)}/${Screen.norm(it.contentDescription)}" }
+                log("post ekranında şərhlə bağlı elementlər: ${if (c.isEmpty()) "yoxdur" else c}")
+            }
             val btn = commentButton(root)
             if (btn != null) {
                 log("şərh düyməsi basılır (cəhd ${tries + 1})")
@@ -406,19 +420,28 @@ class StoryBot(private val svc: FollowService) {
         var bestScore = -1
         for (n in Screen.ordered(root)) {
             val d = Screen.norm(n.contentDescription); val t = Screen.norm(n.text)
-            val hit = d == "comment" || d == "şərh" || d.startsWith("comment,") ||
+            val hit = (d.contains("comment") && !d.contains("like") && !d.startsWith("add a comment") && !d.startsWith("hide")) ||
+                d == "şərh" || d.startsWith("şərh") ||
                 (t.startsWith("view all ") && t.contains("comment")) || (t.startsWith("view ") && t.endsWith(" comments")) ||
-                (t.startsWith("bütün ") && t.contains("şərh"))
+                (t.startsWith("bütün ") && t.contains("şərh")) ||
+                (t.startsWith("add a comment") && !n.isEditable) || (d.startsWith("add a comment") && !n.isEditable)
             if (!hit) continue
             n.getBoundsInScreen(r)
             if (r.width() <= 0 || r.height() <= 0 || r.top < h * 0.10 || r.bottom > h) continue
-            val score = (if (d == "comment") 3 else 1) + (if (n.isClickable) 1 else 0)
+            val score = (if (d == "comment") 4 else if (d.contains("comment")) 3 else if (t.startsWith("view")) 2 else 1) + (if (n.isClickable) 1 else 0)
             if (score > bestScore) { bestScore = score; best = n }
         }
         return best
     }
 
     private var expansions = 0
+    private val likedKeys = HashSet<String>()
+
+    private fun randomDelayMs(): Long {
+        val lo = StoryStore.minDelay.coerceAtLeast(2)
+        val hi = StoryStore.maxDelay.coerceAtLeast(lo)
+        return (lo + Math.random() * (hi - lo)).toLong() * 1000L
+    }
     private val expandIgnore = HashSet<String>()
     private var lastExpandKey = ""
     private var expandRepeat = 0
@@ -465,9 +488,55 @@ class StoryBot(private val svc: FollowService) {
             }
         }
 
+        // şərhlərin ürəyinə basırıq (görünən, hələ bəyənilməmiş)
+        val canLike = StoryStore.likeComments && StoryStore.commentLikesTried < StoryStore.commentLikesMax
+        if (canLike) {
+            val avs = Screen.commentAvatars(root, hh)
+            val r = Rect()
+            for (n in Screen.ordered(root)) {
+                val d = Screen.norm(n.contentDescription)
+                if (!d.contains("double tap to like comment") || d.contains("unlike")) continue
+                n.getBoundsInScreen(r)
+                if (r.width() <= 0 || r.height() < 30 || r.centerY() < hh * 0.18 || r.centerY() > hh * 0.80) continue
+                val near = avs.minByOrNull { Math.abs(it.second - r.centerY()) }
+                val who = if (near != null && Math.abs(near.second - r.centerY()) < hh * 0.08) near.first else "?"
+                val key = who + "|" + d
+                if (key in likedKeys) continue
+                likedKeys.add(key)
+                StoryStore.commentLikesTried++
+                val y = r.centerY()
+                svc.tapAt(n)
+                log("şərh bəyənilir: @$who (${StoryStore.commentLikesTried}/${StoryStore.commentLikesMax})")
+                Store.statusText = "Şərhlər bəyənilir: ${StoryStore.commentLikesOk}/${StoryStore.commentLikesMax}"
+                Store.version++
+                val gap = randomDelayMs()
+                later(1600) {
+                    val rt = svc.rootInActiveWindow
+                    val ok = rt != null && Screen.ordered(rt).any {
+                        val dd = Screen.norm(it.contentDescription)
+                        if (!(dd.contains("unlike comment") || dd.startsWith("liked"))) false
+                        else { val b = Rect(); it.getBoundsInScreen(b); Math.abs(b.centerY() - y) < 160 }
+                    }
+                    if (ok) { StoryStore.commentLikesOk++; StoryStore.version++ }
+                    else actionFail("Şərh bəyənməsi təsdiqlənmədi (@$who)", rt, "comment-like-fail")
+                    later(gap) { collectComments(scrolls, 0) }
+                }
+                return
+            }
+        }
+        if (StoryStore.likeComments && !StoryStore.storiesAfter &&
+            StoryStore.commentLikesTried >= StoryStore.commentLikesMax) {
+            svc.finish("Bitdi: ${StoryStore.commentLikesOk}/${StoryStore.commentLikesTried} şərh bəyənildi")
+            return
+        }
+
         val stall = if (freshAll == 0) noNew + 1 else 0
         if (queue.size >= target || stall >= 4 || scrolls >= 250) {
-            log("şərh toplama bitdi: yazan=${seenAll.size}, storisi olan=${queue.size}")
+            log("şərh toplama bitdi: yazan=${seenAll.size}, storisi olan=${queue.size}, bəyənilən şərh=${StoryStore.commentLikesOk}")
+            if (StoryStore.likeComments && !StoryStore.storiesAfter) {
+                svc.finish("Bitdi: ${StoryStore.commentLikesOk}/${StoryStore.commentLikesTried} şərh bəyənildi")
+                return
+            }
             beginUsers(root)
             return
         }
@@ -927,8 +996,7 @@ class StoryBot(private val svc: FollowService) {
             if (tries == 1) { later(1200) { typeComment(phrase, next, 2, comp) }; return }
             actionFail("Şərh yazı sahəsi açılmadı", root, "comment-fail")
             commentedUser = StoryStore.commentsPer
-            closeKeyboard()
-            later(900) { next() }
+            bailComment(next)
             return
         }
         et.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
@@ -945,8 +1013,7 @@ class StoryBot(private val svc: FollowService) {
         if (!ok) {
             actionFail("Mətn yazıla bilmədi", root, "comment-fail")
             commentedUser = StoryStore.commentsPer
-            closeKeyboard()
-            later(900) { next() }
+            bailComment(next)
             return
         }
         later(1100) { sendComment(phrase, next, 0) }
@@ -1018,8 +1085,7 @@ class StoryBot(private val svc: FollowService) {
         actionFail("Göndər düyməsi tapılmadı / mesaj göndərilmədi", root, "comment-fail")
         clearInput(et)
         commentedUser = StoryStore.commentsPer
-        closeKeyboard()
-        later(900) { next() }
+        bailComment(next)
     }
 
     private fun verifyComment(phrase: String, next: () -> Unit) {
@@ -1031,6 +1097,21 @@ class StoryBot(private val svc: FollowService) {
         log("şərh göndərildi: $phrase")
         if (root != null && svc.imeVisible()) closeKeyboard()
         later(1200) { next() }
+    }
+
+    /** Şərh alınmayanda: klaviatura/pəncərə açıq qalıbsa bağla, stori ekranına qayıt, sonra davam et. */
+    private fun bailComment(next: () -> Unit) {
+        closeKeyboard()
+        later(900) {
+            val r = svc.rootInActiveWindow
+            if (r != null && !inViewer(r) && !isProfileScreen(r) &&
+                (findInput(r) != null || isCommentsScreen(r))
+            ) {
+                svc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                log("şərh pəncərəsi bağlandı")
+            }
+            later(900) { next() }
+        }
     }
 
     private fun clearInput(et: AccessibilityNodeInfo?) {
@@ -1073,6 +1154,14 @@ class StoryBot(private val svc: FollowService) {
             if (!(isComposerText(t) || isComposerText(d) || isComposerText(hint))) continue
             val score = r.width() + (if (n.isClickable) 100000 else 0)
             if (score > bestScore) { bestScore = score; best = n }
+        }
+        if (best == null) {
+            // "Send message" yoxdur, amma "Comment" ikonu var (bəzi storilərdə)
+            for (n in ns) {
+                n.getBoundsInScreen(r)
+                if (r.top < h * 0.8 || r.width() <= 0) continue
+                if (Screen.norm(n.contentDescription) == "comment" && n.isClickable) return n
+            }
         }
         return best
     }

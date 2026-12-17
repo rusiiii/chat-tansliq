@@ -58,6 +58,10 @@ class MainActivity : Activity() {
     private lateinit var rgSource: RadioGroup
     private lateinit var etCompetitor: EditText
     private lateinit var etStoryPost: EditText
+    private lateinit var llCommentOpts: View
+    private lateinit var cbCLike: CheckBox
+    private lateinit var etCLikes: EditText
+    private lateinit var cbCStories: CheckBox
     private lateinit var cbLike: CheckBox
     private lateinit var etLikes: EditText
     private lateinit var cbComment: CheckBox
@@ -177,6 +181,10 @@ class MainActivity : Activity() {
         rgSource = findViewById(R.id.rgSource)
         etCompetitor = findViewById(R.id.etCompetitor)
         etStoryPost = findViewById(R.id.etStoryPost)
+        llCommentOpts = findViewById(R.id.llCommentOpts)
+        cbCLike = findViewById(R.id.cbCLike)
+        etCLikes = findViewById(R.id.etCLikes)
+        cbCStories = findViewById(R.id.cbCStories)
         cbLike = findViewById(R.id.cbLike)
         etLikes = findViewById(R.id.etLikes)
         cbComment = findViewById(R.id.cbComment)
@@ -201,6 +209,9 @@ class MainActivity : Activity() {
         )
         etCompetitor.setText(StoryStore.competitor)
         etStoryPost.setText(StoryStore.postLink)
+        cbCLike.isChecked = StoryStore.likeComments
+        etCLikes.setText(StoryStore.commentLikesMax.toString())
+        cbCStories.isChecked = StoryStore.storiesAfter
         cbLike.isChecked = StoryStore.doLike
         etLikes.setText(StoryStore.likesPer.toString())
         cbComment.isChecked = StoryStore.doComment
@@ -234,6 +245,7 @@ class MainActivity : Activity() {
         etCompetitor.visibility = if (rgSource.checkedRadioButtonId == R.id.rbSrcCompetitor) View.VISIBLE else View.GONE
         val sid = rgSource.checkedRadioButtonId
         etStoryPost.visibility = if (sid == R.id.rbSrcPost || sid == R.id.rbSrcComments) View.VISIBLE else View.GONE
+        llCommentOpts.visibility = if (sid == R.id.rbSrcComments) View.VISIBLE else View.GONE
     }
 
     private fun intOf(e: EditText, d: Int): Int = e.text.toString().trim().toIntOrNull() ?: d
@@ -247,6 +259,9 @@ class MainActivity : Activity() {
         }
         StoryStore.competitor = etCompetitor.text.toString().trim()
         StoryStore.postLink = etStoryPost.text.toString().trim()
+        StoryStore.likeComments = cbCLike.isChecked
+        StoryStore.commentLikesMax = intOf(etCLikes, 30).coerceAtLeast(1)
+        StoryStore.storiesAfter = cbCStories.isChecked
         StoryStore.doLike = cbLike.isChecked
         StoryStore.likesPer = intOf(etLikes, 2).coerceIn(0, 100)
         StoryStore.doComment = cbComment.isChecked
@@ -427,7 +442,8 @@ class MainActivity : Activity() {
                 4 -> {
                     val sum = "mənbə=${StoryStore.source}, istifadəçi=${StoryStore.users}, " +
                         "baxılan=${StoryStore.seenTotal}, bəyənmə=${StoryStore.likedTotal}, " +
-                        "şərh=${StoryStore.commentedTotal}, problem=${StoryStore.actionFails}"
+                        "şərh=${StoryStore.commentedTotal}, problem=${StoryStore.actionFails}, " +
+                        "şərhbəyənmə=${StoryStore.commentLikesOk}/${StoryStore.commentLikesTried}"
                     writeTo(uri, DiagLog.report("story", Store.statusText, sum))
                     toast("Diaqnostika faylı saxlanıldı")
                 }

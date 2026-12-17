@@ -120,6 +120,20 @@ object Screen {
     private val picRe = Regex("profile picture of\\s+([a-z0-9._]+)", RegexOption.IGNORE_CASE)
     private val picRe2 = Regex("([a-z0-9._]+)['’]s profile picture", RegexOption.IGNORE_CASE)
 
+    /** Şərh sətirlərinin avatarları: (istifadəçi adı, mərkəz Y). */
+    fun commentAvatars(root: AccessibilityNodeInfo, screenH: Int): List<Pair<String, Int>> {
+        val out = ArrayList<Pair<String, Int>>()
+        val r = Rect()
+        for (n in ordered(root)) {
+            val d = n.contentDescription?.toString()?.trim() ?: continue
+            n.getBoundsInScreen(r)
+            if (r.width() <= 0 || r.height() <= 0) continue
+            val m = storyRe.find(d)?.let { it.groupValues[1] } ?: (profileRe.find(d) ?: picRe.find(d) ?: picRe2.find(d))?.groupValues?.get(1) ?: continue
+            out.add(Pair(m.lowercase(Locale.ROOT), r.centerY()))
+        }
+        return out
+    }
+
     /** Şərh siyahısı: avatar təsvirlərindən istifadəçilər, storisi olanlar (View X's story və ya halqa işarəsi). */
     fun commentUsers(root: AccessibilityNodeInfo, screenH: Int, limitY: Int = Int.MAX_VALUE): Users {
         class A(val name: String, val y: Int)
