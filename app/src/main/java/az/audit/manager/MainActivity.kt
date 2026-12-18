@@ -204,6 +204,9 @@ class MainActivity : Activity() {
         rg.check(when (StoryStore.lkSrc) { "comments" -> R.id.rbLComments; "both" -> R.id.rbLBoth; "feed" -> R.id.rbLFeed; else -> R.id.rbLLikers })
         findViewById<CheckBox>(R.id.cbLPosts).isChecked = StoryStore.lkPosts
         findViewById<CheckBox>(R.id.cbLStories).isChecked = StoryStore.lkStories
+        findViewById<CheckBox>(R.id.cbLPhoto).isChecked = StoryStore.lkPhoto
+        findViewById<CheckBox>(R.id.cbLVideo).isChecked = StoryStore.lkVideo
+        findViewById<CheckBox>(R.id.cbLReel).isChecked = StoryStore.lkReel
         findViewById<EditText>(R.id.etLStoryLikes).setText(StoryStore.lkStoryLikes.toString())
         findViewById<EditText>(R.id.etLWatch).setText(StoryStore.lkWatch.toString())
         findViewById<EditText>(R.id.etLMax).setText(StoryStore.lkMax.toString())
@@ -230,6 +233,9 @@ class MainActivity : Activity() {
         }
         StoryStore.lkPosts = findViewById<CheckBox>(R.id.cbLPosts).isChecked
         StoryStore.lkStories = findViewById<CheckBox>(R.id.cbLStories).isChecked
+        StoryStore.lkPhoto = findViewById<CheckBox>(R.id.cbLPhoto).isChecked
+        StoryStore.lkVideo = findViewById<CheckBox>(R.id.cbLVideo).isChecked
+        StoryStore.lkReel = findViewById<CheckBox>(R.id.cbLReel).isChecked
         StoryStore.lkStoryLikes = intOf(findViewById(R.id.etLStoryLikes), 2).coerceIn(0, 100)
         StoryStore.lkWatch = intOf(findViewById(R.id.etLWatch), 4).coerceIn(1, 60)
         StoryStore.lkMax = intOf(findViewById(R.id.etLMax), 20).coerceAtLeast(0)
@@ -249,6 +255,7 @@ class MainActivity : Activity() {
         if (Store.state == "paused") { s.resume(); return }
         if (Store.state == "running") { toast("Artıq işləyir"); return }
         saveLikeFields()
+        if (!StoryStore.lkPhoto && !StoryStore.lkVideo && !StoryStore.lkReel) { toast("Foto, video və ya reels-dən ən azı birini seçin"); return }
         if (StoryStore.lkSrc != "feed" && !StoryStore.lkPosts && !StoryStore.lkStories) { toast("Ən azı post və ya stori seçin"); return }
         if (StoryStore.lkSrc != "feed" && StoryStore.lkLink.isEmpty()) { toast("Əvvəlcə post linkini yapışdırın"); return }
         val err = s.startLikes()

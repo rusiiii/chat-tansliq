@@ -888,6 +888,7 @@ class StoryBot(private val svc: FollowService) {
             feedKeys.add(key); added++
             val dl = media.lowercase(Locale.ROOT)
             if (feedAdWords.any { dl.contains(it) }) { log("reklam post keçildi"); continue }
+            if (!typeAllowed(typeOf(media))) { log("növ seçilməyib, keçildi: $key"); continue }
             if (Screen.norm(n.contentDescription) == "liked") { log("artıq bəyənilib: $key"); continue }
             val y = r.centerY()
             svc.tapAt(n)
@@ -936,7 +937,23 @@ class StoryBot(private val svc: FollowService) {
     }
 
     // ---------- LIKE tabı: profilin ən yeni postunu bəyənmək ----------
-    private val tileRe = Regex("row 1, column 1")
+    private val tileRe = Regex("row (\\d+), column (\\d+)")
+
+    /** "photo" | "video" | "reel" */
+    private fun typeOf(desc: String): String {
+        val dl = desc.lowercase(Locale.ROOT)
+        return when {
+            dl.contains("reel by") || dl.startsWith("reel") -> "reel"
+            dl.contains("video by") || dl.startsWith("video") -> "video"
+            else -> "photo"
+        }
+    }
+
+    private fun typeAllowed(t: String): Boolean = when (t) {
+        "reel" -> StoryStore.lkReel
+        "video" -> StoryStore.lkVideo
+        else -> StoryStore.lkPhoto
+    }
 
     private fun finishLikeUser(status: Int, note: String) {
         if (current == null) { afterUser(); return }
@@ -968,10 +985,18 @@ class StoryBot(private val svc: FollowService) {
         if (isPrivateScreen(root)) {
             finishLikeUser(StoryStore.SKIP, "Gizli hesab"); return
         }
-        val tile = Screen.ordered(root).firstOrNull { n ->
+        val rb0 = Rect(); root.getBoundsInScreen(rb0)
+        val tiles = Screen.ordered(root).mapNotNull { n ->
             val d = Screen.norm(n.contentDescription)
+            val m = tileRe.find(d) ?: return@mapNotNull null
             val r = Rect(); n.getBoundsInScreen(r)
-            tileRe.containsMatchIn(d) && r.width() > 50 && r.height() > 50
+            if (r.width() <= 50 || r.height() <= 50) return@mapNotNull null
+            Triple(m.groupValues[1].toInt() * 10 + m.groupValues[2].toInt(), n, d)
+        }.sortedBy { it.first }
+        val tile = tiles.firstOrNull { typeAllowed(typeOf(it.third)) }?.second
+        if (tile == null && tiles.isNotEmpty() && tries >= 1) {
+            log("@$current: görünən postlar seçilmiş növdə deyil")
+            finishLikeUser(StoryStore.SKIP, "$postNote; seçilmiş növdə post yoxdur"); return
         }
         if (tile == null) {
             if (tries < 10) {
@@ -991,7 +1016,8 @@ class StoryBot(private val svc: FollowService) {
     }
 
     private fun postHeart(root: AccessibilityNodeInfo): Pair<AccessibilityNodeInfo?, Boolean> {
-        val hh = svc.resources.displayMetrics.heightPixels
+        val rb = Rect(); root.getBoundsInScreen(rb)
+        val hh = maxOf(rb.bottom, svc.resources.displayMetrics.heightPixels)
         val r = Rect()
         var liked = false
         var heart: AccessibilityNodeInfo? = null
@@ -1000,7 +1026,7 @@ class StoryBot(private val svc: FollowService) {
             if (d == "unlike" || d == "liked") { liked = true; continue }
             if (d != "like") continue
             n.getBoundsInScreen(r)
-            if (r.width() < 30 || r.height() < 30 || r.centerY() < hh * 0.08 || r.centerY() > hh * 0.97) continue
+            if (r.width() < 30 || r.height() < 30 || r.centerY() < hh * 0.08 || r.centerY() > hh * 0.995) continue
             if (heart == null) heart = n
         }
         return Pair(heart, liked)

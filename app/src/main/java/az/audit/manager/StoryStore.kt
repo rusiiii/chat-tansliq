@@ -249,6 +249,12 @@ object StoryStore {
         get() = gi("lkStoryLikes", 2); set(v) = si("lkStoryLikes", v)
     var lkPosts: Boolean
         get() = gb("lkPosts", true); set(v) = sb("lkPosts", v)
+    var lkPhoto: Boolean
+        get() = gb("lkPhoto", true); set(v) = sb("lkPhoto", v)
+    var lkVideo: Boolean
+        get() = gb("lkVideo", true); set(v) = sb("lkVideo", v)
+    var lkReel: Boolean
+        get() = gb("lkReel", true); set(v) = sb("lkReel", v)
     var lkMax: Int
         get() = gi("lkMax", 20); set(v) = si("lkMax", v)
     var lkWatch: Int
