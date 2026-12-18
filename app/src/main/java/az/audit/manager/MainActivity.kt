@@ -44,6 +44,8 @@ class MainActivity : Activity() {
     private lateinit var tabRec: Button
     private lateinit var secUnf: View
     private lateinit var tabUnf: Button
+    private lateinit var secDm: View
+    private lateinit var tabDm: Button
 
     // follow
     private lateinit var tvStatus: TextView
@@ -109,12 +111,16 @@ class MainActivity : Activity() {
         secUnf = findViewById(R.id.secUnf)
         tabUnf = findViewById(R.id.tabUnf)
         tabUnf.setOnClickListener { showTab("unf") }
+        secDm = findViewById(R.id.secDm)
+        tabDm = findViewById(R.id.tabDm)
+        tabDm.setOnClickListener { showTab("dm") }
 
         bindFollow()
         bindStory()
         bindLike()
         bindRec()
         bindUnf()
+        bindDm()
         showTab(StoryStore.tab)
     }
 
@@ -125,11 +131,57 @@ class MainActivity : Activity() {
         secLike.visibility = if (t == "like") View.VISIBLE else View.GONE
         secRec.visibility = if (t == "rec") View.VISIBLE else View.GONE
         secUnf.visibility = if (t == "unf") View.VISIBLE else View.GONE
+        secDm.visibility = if (t == "dm") View.VISIBLE else View.GONE
+        tabDm.setBackgroundResource(if (t == "dm") R.drawable.bg_purple else R.drawable.bg_card)
         tabUnf.setBackgroundResource(if (t == "unf") R.drawable.bg_purple else R.drawable.bg_card)
         tabRec.setBackgroundResource(if (t == "rec") R.drawable.bg_purple else R.drawable.bg_card)
         tabFollow.setBackgroundResource(if (t == "follow") R.drawable.bg_purple else R.drawable.bg_card)
         tabStory.setBackgroundResource(if (t == "story") R.drawable.bg_purple else R.drawable.bg_card)
         tabLike.setBackgroundResource(if (t == "like") R.drawable.bg_purple else R.drawable.bg_card)
+    }
+
+    // ================= MESAJ SİL =================
+    private fun bindDm() {
+        findViewById<EditText>(R.id.etDmCount).setText(StoryStore.dmCount.toString())
+        findViewById<EditText>(R.id.etDmMin).setText(StoryStore.dmMin.toString())
+        findViewById<EditText>(R.id.etDmMax).setText(StoryStore.dmMax.toString())
+        findViewById<EditText>(R.id.etDmKeep).setText(StoryStore.dmKeep)
+        findViewById<Button>(R.id.btnDStart).setOnClickListener { dmStartPressed() }
+        findViewById<Button>(R.id.btnDStop).setOnClickListener { stopPressed() }
+        findViewById<Button>(R.id.btnDPause).setOnClickListener { service()?.pause() ?: toast("Xidmət işləmir") }
+        findViewById<Button>(R.id.btnDResume).setOnClickListener { service()?.resume() ?: toast("Xidmət işləmir") }
+        findViewById<Button>(R.id.btnDDiag).setOnClickListener { saveDmFields(); exportDiag("mesaj", 8) }
+    }
+
+    private fun saveDmFields() {
+        StoryStore.dmCount = intOf(findViewById(R.id.etDmCount), 20).coerceAtLeast(0)
+        val mn = intOf(findViewById(R.id.etDmMin), 5).coerceAtLeast(2)
+        StoryStore.dmMin = mn
+        StoryStore.dmMax = maxOf(mn, intOf(findViewById(R.id.etDmMax), 12))
+        StoryStore.dmKeep = findViewById<EditText>(R.id.etDmKeep).text.toString().trim()
+    }
+
+    private fun dmStartPressed() {
+        if (!accessibilityOn()) {
+            toast("Əvvəlcə Giriş xidmətini aktiv edin")
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        val s = service()
+        if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
+        if (Store.state == "paused") { s.resume(); return }
+        if (Store.state == "running") { toast("Artıq işləyir"); return }
+        saveDmFields()
+        val n = if (StoryStore.dmCount > 0) "${StoryStore.dmCount} söhbət" else "BÜTÜN söhbətlər"
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Mesajlar silinsin?")
+            .setMessage("$n gələn qutunuzdan silinəcək. Bu geri qaytarılmır.")
+            .setNegativeButton("Ləğv et", null)
+            .setPositiveButton("Sil") { _, _ ->
+                val err = service()?.startDm()
+                if (err != null) toast(err)
+            }
+            .show()
     }
 
     // ================= UNFOLLOW =================
@@ -460,6 +512,7 @@ class MainActivity : Activity() {
         saveStoryFields()
         saveLikeFields()
         saveUnfFields()
+        saveDmFields()
     }
 
     private fun service(): FollowService? = FollowService.instance
@@ -508,6 +561,12 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.tvUStatus).text = if (Store.mode == "unfollow" || Store.state == "idle") st else "Başqa bölmə işləyir"
         findViewById<TextView>(R.id.tvUDone).text = "${StoryStore.ufDone}/${StoryStore.ufCount}\nÇıxarılan"
         findViewById<TextView>(R.id.tvUFail).text = "${StoryStore.ufFail}\nProblem"
+
+        // mesaj sil
+        findViewById<TextView>(R.id.tvDStatus).text = if (Store.mode == "dm" || Store.state == "idle") st else "Başqa bölmə işləyir"
+        findViewById<TextView>(R.id.tvDDone).text = "${StoryStore.dmDone}/${StoryStore.dmCount}\nSilinən"
+        findViewById<TextView>(R.id.tvDSkip).text = "${StoryStore.dmSkip}\nQorunan"
+        findViewById<TextView>(R.id.tvDFail).text = "${StoryStore.dmFail}\nProblem"
 
         // qeyd
         findViewById<TextView>(R.id.tvRStatus).text =
@@ -614,6 +673,12 @@ class MainActivity : Activity() {
                         "keçilən=${Store.profiles.count { it.status == Store.SKIP }}, cins=${Store.gender}, " +
                         "açıq=${Store.allowOpen}, qapalı=${Store.allowPrivate}"
                     writeTo(uri, DiagLog.report("follow", Store.statusText, sum))
+                    toast("Diaqnostika faylı saxlanıldı")
+                }
+                8 -> {
+                    val sum = "silinən=${StoryStore.dmDone}, qorunan=${StoryStore.dmSkip}, problem=${StoryStore.dmFail}, say=${StoryStore.dmCount}, " +
+                        "gecikmə=${StoryStore.dmMin}-${StoryStore.dmMax}"
+                    writeTo(uri, DiagLog.report("dm", Store.statusText, sum))
                     toast("Diaqnostika faylı saxlanıldı")
                 }
                 7 -> {

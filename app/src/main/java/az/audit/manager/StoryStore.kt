@@ -228,6 +228,17 @@ object StoryStore {
         get() = if (likeMode) lkMaxD else gi("maxDelay", 12)
         set(v) = si("maxDelay", v)
     // ---------- UNFOLLOW tabı ----------
+    @Volatile var dmDone = 0
+    @Volatile var dmFail = 0
+    @Volatile var dmSkip = 0
+    var dmCount: Int
+        get() = gi("dmCount", 20); set(v) = si("dmCount", v)
+    var dmMin: Int
+        get() = gi("dmMin", 5); set(v) = si("dmMin", v)
+    var dmMax: Int
+        get() = gi("dmMax", 12); set(v) = si("dmMax", v)
+    var dmKeep: String
+        get() = gs("dmKeep", ""); set(v) = ss("dmKeep", v)
     @Volatile var ufDone = 0
     @Volatile var ufFail = 0
     var ufCount: Int

@@ -399,14 +399,21 @@ class StoryBot(private val svc: FollowService) {
             val t = Screen.norm(n.text); val hint = Screen.norm(n.hintText); val d = Screen.norm(n.contentDescription)
             if (t == "comments" || t == "şərhlər") {
                 n.getBoundsInScreen(r)
-                if (r.top < h * 0.30) return true
+                if (r.top < h * 0.45) return true
             }
+            if (t == "no comments yet" || d == "no comments yet" || t.startsWith("start the conversation") ||
+                hint.startsWith("start the conversation") || t == "hələ şərh yoxdur") return true
             if (t == "reply" || d == "reply" || d.contains("double tap to like comment")) replyBtn = true
             if (d.contains("tap to like comment") || d.contains("tap to unlike comment")) likeBtns++
             if (hint.startsWith("what do you think") || t.startsWith("what do you think")) addC = true
             if (hint.startsWith("add a comment") || t.startsWith("add a comment") || d.startsWith("add a comment")) addC = true
         }
         return (replyBtn && addC) || likeBtns >= 2
+    }
+
+    private fun commentsEmpty(root: AccessibilityNodeInfo): Boolean = Screen.ordered(root).any {
+        val t = Screen.norm(it.text); val d = Screen.norm(it.contentDescription)
+        t == "no comments yet" || d == "no comments yet" || t == "hələ şərh yoxdur"
     }
 
     private fun openComments(tries: Int) {
@@ -577,7 +584,9 @@ class StoryBot(private val svc: FollowService) {
             return
         }
 
-        val stall = if (freshAll == 0) noNew + 1 else 0
+        val emptyNow = commentsEmpty(root) && seenAll.isEmpty()
+        if (emptyNow && scrolls == 0) log("postda şərh yoxdur")
+        val stall = if (emptyNow) 99 else if (freshAll == 0) noNew + 1 else 0
         val fcb = followCb
         if (fcb != null) {
             if (seenAll.size >= fTarget || stall >= 4 || scrolls >= 250) {
@@ -726,6 +735,7 @@ class StoryBot(private val svc: FollowService) {
     private fun beginUsers(root: AccessibilityNodeInfo) {
         if (queue.isEmpty()) {
             dump(root)
+            if (StoryStore.likeMode && commentsEmpty(root)) { svc.finish("Postda şərh yoxdur, bəyənən də toplanmadı"); return }
             svc.finish("Storisi olan istifadəçi tapılmadı. Diaqnostika düyməsinə basıb faylı göndərin.")
             return
         }
