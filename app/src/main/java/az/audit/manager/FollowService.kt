@@ -51,6 +51,16 @@ class FollowService : AccessibilityService() {
         Requests.init(this)
         Accounts.init(this)
         instance = this
+        Notifier.reset()
+        notifTick.run()
+    }
+
+    private val notifH = Handler(Looper.getMainLooper())
+    private val notifTick = object : Runnable {
+        override fun run() {
+            Notifier.update(this@FollowService)
+            notifH.postDelayed(this, 2000)
+        }
     }
 
     /** Stori bölməsini başladır. Xəta olarsa mətni qaytarır, uğurludursa null. */
@@ -58,6 +68,47 @@ class FollowService : AccessibilityService() {
     val dmBot: DmBot by lazy { DmBot(this) }
     val withdrawBot: WithdrawBot by lazy { WithdrawBot(this) }
     val accountBot: AccountBot by lazy { AccountBot(this) }
+    val sendBot: SendBot by lazy { SendBot(this) }
+
+    /** Post siyahısı toplandıqdan sonra follow əvəzinə mesaj göndərməyə keçmək üçün. */
+    @Volatile internal var sendCb: ((List<String>) -> Unit)? = null
+
+    fun startSend(): String? {
+        if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
+        val path = parsePostPath(StoryStore.smLink) ?: return "Post linki tanınmadı. Nümunə: instagram.com/p/XXXXXXX/"
+        if (StoryStore.smMessages().isEmpty()) return "Göndəriləcək mesaj mətnini yazın"
+        sessionDone = 0; batch = 0; failStreak = 0
+        queue = HashSet()
+        StoryStore.likeMode = false
+        Recorder.stop()
+        keepAwake(true)
+        StoryStore.smDone = 0; StoryStore.smFail = 0; StoryStore.smSkip = 0
+        StoryStore.smActive = true
+        Store.mode = "follow"          // toplama mərhələsi (siyahı oxuma) bu rejimdə işləyir
+        Store.state = "running"
+        Store.statusText = "Post açılır (mesaj üçün)"
+        Store.version++
+        DiagLog.log("send", "START post=$path mənbə=${StoryStore.smSrc} say=${StoryStore.smCount}")
+        storyBot.resetFollow()
+        postPathFollow = path
+        commentsDone = false
+        sendCb = { names ->
+            sendCb = null
+            if (names.isEmpty()) finish("Siyahıdan ad oxunmadı. Diaqnostika faylını göndərin.")
+            else sendBot.start(names)
+        }
+        if (StoryStore.smSrc == "comments") {
+            commentsDone = true
+            if (!storyBot.collectCommentersForFollow(path) { names -> addCommenters(names) })
+                finish("Instagram tətbiqi quraşdırılmayıb")
+        } else {
+            afterListOpen = { collect(0, 0) }
+            if (!beginLikersList(path) { collect(0, 0) }) finish("Instagram tətbiqi quraşdırılmayıb")
+        }
+        return null
+    }
+
+    private fun postSourceNow() = if (sendCb != null) StoryStore.smSrc else Store.postSource
 
     /** Seçilmiş hesab varsa əvvəlcə ona keçir, sonra [go] çağırılır. Seçilməyibsə dərhal [go]. */
     fun withAccount(go: () -> Unit) {
@@ -94,7 +145,7 @@ class FollowService : AccessibilityService() {
         return r
     }
 
-    private fun secName() = when (Store.mode) { "story" -> "story"; "unfollow" -> "unfollow"; "dm" -> "dm"; "withdraw" -> "withdraw"; "account" -> "account"; else -> "follow" }
+    private fun secName() = if (StoryStore.smActive) "send" else when (Store.mode) { "story" -> "story"; "unfollow" -> "unfollow"; "dm" -> "dm"; "withdraw" -> "withdraw"; "account" -> "account"; else -> "follow" }
 
     fun startDm(): String? {
         if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
@@ -175,7 +226,9 @@ class FollowService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onUnbind(intent: Intent?): Boolean {
+        notifH.removeCallbacksAndMessages(null)
         stopAll()
+        Notifier.update(this)
         instance = null
         return super.onUnbind(intent)
     }
@@ -230,6 +283,7 @@ class FollowService : AccessibilityService() {
 
     fun stopAll() {
         StoryStore.likeMode = false
+        sendCb = null; StoryStore.smActive = false
         h.removeCallbacksAndMessages(null)
         lastTask = null
         keepAwake(false)
@@ -244,6 +298,7 @@ class FollowService : AccessibilityService() {
     internal fun finish(msg: String) {
         StoryStore.likeMode = false
         DiagLog.log(secName(), "DAYANDI: $msg")
+        sendCb = null; StoryStore.smActive = false
         h.removeCallbacksAndMessages(null)
         lastTask = null
         keepAwake(false)
@@ -310,7 +365,7 @@ class FollowService : AccessibilityService() {
         storyBot.resetFollow()
         postPathFollow = path
         commentsDone = false
-        val src = Store.postSource
+        val src = postSourceNow()
         if (src == "comments") {
             commentsDone = true
             DiagLog.log("follow", "mənbə: şərh yazanlar")
@@ -330,14 +385,14 @@ class FollowService : AccessibilityService() {
         if (Store.state != "running") return
         val q = queue ?: HashSet<String>().also { queue = it }
         for (n in names) q.add(n)
-        Store.addAll(q.toList())
+        if (sendCb == null) Store.addAll(q.toList())
         DiagLog.log("follow", "şərh yazanlar əlavə olundu: ${names.size}")
         beginProcessing()
     }
 
     /** Bəyənənlər toplandıqdan sonra: "hər ikisi" seçilibsə şərh yazanlara keçir. */
     private fun afterLikers() {
-        if (Store.postSource == "both" && !commentsDone && postPathFollow.isNotEmpty()) {
+        if (postSourceNow() == "both" && !commentsDone && postPathFollow.isNotEmpty()) {
             commentsDone = true
             DiagLog.log("follow", "bəyənənlər toplandı, şərh yazanlara keçilir")
             if (!storyBot.collectCommentersForFollow(postPathFollow) { names -> addCommenters(names) }) beginProcessing()
@@ -464,14 +519,16 @@ class FollowService : AccessibilityService() {
         DiagLog.log("follow", "toplama: sürüşmə=$scrolls düymə=$btns ad=${rows.size}")
         var fresh = 0
         for (n in rows) if (q.add(n)) fresh++
-        Store.addAll(q.toList())
-        val pending = Store.profiles.count { it.status == Store.PENDING && it.name in q }
+        val sending = sendCb != null
+        if (!sending) Store.addAll(q.toList())
+        val pending = if (sending) q.size else Store.profiles.count { it.status == Store.PENDING && it.name in q }
         val mult = when {
             Store.gender != "all" -> 5
             !Store.allowOpen || !Store.allowPrivate -> 3
             else -> 2
         }
-        val target = if (Store.limitCount > 0) Store.limitCount * mult + 10 else 500
+        val target = if (sending) minOf(500, if (StoryStore.smCount > 0) StoryStore.smCount * 3 + 20 else 500)
+            else if (Store.limitCount > 0) Store.limitCount * mult + 10 else 500
         Store.statusText = "Toplanır: $pending (düymə: $btns, ad: ${rows.size}, sürüşmə: $scrolls)"
         Store.version++
 
@@ -487,6 +544,15 @@ class FollowService : AccessibilityService() {
 
     private fun beginProcessing() {
         val q = queue ?: return
+        val scb = sendCb
+        if (scb != null) {
+            val list = q.toList()
+            DiagLog.log("send", "toplandı: ${list.size} istifadəçi")
+            Store.statusText = "${list.size} istifadəçi toplandı, mesaj göndərilir"
+            Store.version++
+            scb(list)
+            return
+        }
         val pending = Store.profiles.count { it.status == Store.PENDING && it.name in q }
         if (pending == 0) {
             finish("Siyahıdan ad oxunmadı. Diaqnostika faylı yazıldı (Təmizlə → Diaqnostika faylı)")

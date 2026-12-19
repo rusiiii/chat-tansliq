@@ -18,6 +18,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ImageView
 import android.widget.ListView
+import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
@@ -96,6 +97,7 @@ class MainActivity : Activity() {
         Requests.init(this)
         Accounts.init(this)
         setContentView(R.layout.activity_main)
+        askNotifPermission()
 
         banner = findViewById(R.id.banner)
         secFollow = findViewById(R.id.secFollow)
@@ -124,6 +126,7 @@ class MainActivity : Activity() {
         bindRec()
         bindUnf()
         bindDm()
+        bindSend()
         bindWd()
         bindAccounts()
         bindShell()
@@ -132,7 +135,7 @@ class MainActivity : Activity() {
 
     private val featureTitles = mapOf(
         "follow" to "Follow", "story" to "Story izlə", "like" to "Like",
-        "rec" to "Qeyd", "unf" to "Unfollow", "dm" to "Mesaj sil",
+        "rec" to "Qeyd", "unf" to "Unfollow", "dm" to "Mesaj",
         "report" to "Hesabat", "settings" to "Ayarlar"
     )
 
@@ -348,6 +351,86 @@ class MainActivity : Activity() {
             }
             box.addView(row)
         }
+    }
+
+    // ================= BİLDİRİŞ İCAZƏSİ =================
+    private fun askNotifPermission() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 77)
+        } catch (e: Exception) { }
+    }
+
+    // ================= MESAJ GÖNDƏR =================
+    private fun msgTab(send: Boolean) {
+        findViewById<View>(R.id.boxSend).visibility = if (send) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.boxDel).visibility = if (send) View.GONE else View.VISIBLE
+        findViewById<Button>(R.id.btnMsgTabSend).setBackgroundResource(if (send) R.drawable.bg_purple else R.drawable.bg_card)
+        findViewById<Button>(R.id.btnMsgTabDel).setBackgroundResource(if (send) R.drawable.bg_card else R.drawable.bg_purple)
+    }
+
+    private fun bindSend() {
+        findViewById<EditText>(R.id.etSmLink).setText(StoryStore.smLink)
+        findViewById<EditText>(R.id.etSmText).setText(StoryStore.smText)
+        findViewById<EditText>(R.id.etSmCount).setText(StoryStore.smCount.toString())
+        findViewById<EditText>(R.id.etSmMin).setText(StoryStore.smMin.toString())
+        findViewById<EditText>(R.id.etSmMax).setText(StoryStore.smMax.toString())
+        findViewById<RadioButton>(when (StoryStore.smSrc) { "likes" -> R.id.rbSmLikes; "comments" -> R.id.rbSmComments; else -> R.id.rbSmBoth }).isChecked = true
+        findViewById<TextView>(R.id.tvSmNote).text =
+            "Proqram postu açır, bəyənən/şərh yazanların siyahısını toplayır, sonra hər birinin profilinə girib Message düyməsi ilə mesaj yazır. " +
+            "Qapalı profillərə (Message düyməsi olmayanlara) və ərəb/fars/rus/erməni yazılı profillərə yazılmır. Eyni nəfərə ikinci dəfə yazılmır."
+        findViewById<Button>(R.id.btnMsgTabSend).setOnClickListener { msgTab(true) }
+        findViewById<Button>(R.id.btnMsgTabDel).setOnClickListener { msgTab(false) }
+        msgTab(true)
+        findViewById<Button>(R.id.btnSmStart).setOnClickListener { smStartPressed() }
+        findViewById<Button>(R.id.btnSmStop).setOnClickListener { stopPressed() }
+        findViewById<Button>(R.id.btnSmPause).setOnClickListener { service()?.pause() ?: toast("Xidmət işləmir") }
+        findViewById<Button>(R.id.btnSmResume).setOnClickListener { service()?.resume() ?: toast("Xidmət işləmir") }
+        findViewById<Button>(R.id.btnSmDiag).setOnClickListener { saveSmFields(); exportDiag("mesaj_gonder", 11) }
+        findViewById<Button>(R.id.btnSmClear).setOnClickListener {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Siyahı təmizlənsin?")
+                .setMessage("${StoryStore.smSentCount()} nəfərə yazıldığı yadda saxlanılıb. Təmizləsəniz, onlara yenidən mesaj göndərilə bilər.")
+                .setNegativeButton("Ləğv et", null)
+                .setPositiveButton("Təmizlə") { _, _ -> StoryStore.smClear(); toast("Təmizləndi") }
+                .show()
+        }
+    }
+
+    private fun saveSmFields() {
+        StoryStore.smLink = findViewById<EditText>(R.id.etSmLink).text.toString().trim()
+        StoryStore.smText = findViewById<EditText>(R.id.etSmText).text.toString()
+        StoryStore.smCount = intOf(findViewById(R.id.etSmCount), 30).coerceAtLeast(1)
+        val mn = intOf(findViewById(R.id.etSmMin), 25).coerceAtLeast(10)
+        StoryStore.smMin = mn
+        StoryStore.smMax = maxOf(mn, intOf(findViewById(R.id.etSmMax), 60))
+        StoryStore.smSrc = when (findViewById<RadioGroup>(R.id.rgSmSrc).checkedRadioButtonId) {
+            R.id.rbSmLikes -> "likes"; R.id.rbSmComments -> "comments"; else -> "both"
+        }
+    }
+
+    private fun smStartPressed() {
+        if (!accessibilityOn()) {
+            toast("Əvvəlcə Giriş xidmətini aktiv edin")
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        val s = service()
+        if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
+        if (Store.state == "paused") { s.resume(); return }
+        if (Store.state == "running") { toast("Artıq işləyir"); return }
+        saveSmFields()
+        if (s.parsePostPath(StoryStore.smLink) == null) { toast("Post linki tanınmadı. Nümunə: instagram.com/p/XXXXXXX/"); return }
+        if (StoryStore.smMessages().isEmpty()) { toast("Göndəriləcək mesaj mətnini yazın"); return }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Mesajlar göndərilsin?")
+            .setMessage("Ən çox ${StoryStore.smCount} nəfərə şəxsi mesaj göndəriləcək. Instagram kütləvi mesajları məhdudlaşdıra bilər, gözləmə vaxtını az qoymayın.")
+            .setNegativeButton("Ləğv et", null)
+            .setPositiveButton("Göndər") { _, _ ->
+                service()?.withAccount { val err = service()?.startSend(); if (err != null) toast(err) }
+            }
+            .show()
     }
 
     // ================= MESAJ SİL =================
@@ -731,6 +814,7 @@ class MainActivity : Activity() {
         saveLikeFields()
         saveUnfFields()
         saveDmFields()
+        saveSmFields()
         saveWdFields()
     }
 
@@ -804,10 +888,15 @@ class MainActivity : Activity() {
             "STORİ\nİstifadəçi: ${StoryStore.users}, baxılan: ${StoryStore.seenTotal}, bəyənmə: ${StoryStore.likedTotal}, şərh: ${StoryStore.commentedTotal}\n\n" +
             "LIKE\nİstifadəçi: ${StoryStore.lkUsers}, post bəyənmə: ${StoryStore.lkPostLiked}, stori bəyənmə: ${StoryStore.lkStoryLiked}/${StoryStore.lkSeen}, problem: ${StoryStore.lkFails}\n\n" +
             "UNFOLLOW\nÇıxarılan: ${StoryStore.ufDone}, problem: ${StoryStore.ufFail}\n\n" +
+            "MESAJ GÖNDƏR\nGöndərilən: ${StoryStore.smDone}, keçilən: ${StoryStore.smSkip}, problem: ${StoryStore.smFail}, ümumi yazılan: ${StoryStore.smSentCount()}\n\n" +
             "MESAJ SİL\nSilinən: ${StoryStore.dmDone}, qorunan: ${StoryStore.dmSkip}, problem: ${StoryStore.dmFail}\n\n" +
             "QEYD\nEkran: ${Recorder.screensNew}, toxunuş: ${Recorder.clicks}, ölçü: ${Recorder.sizeKb} KB"
 
         // mesaj sil
+        findViewById<TextView>(R.id.tvSmStatus).text = if (Store.mode == "send" || StoryStore.smActive || Store.state == "idle") st else "Başqa bölmə işləyir"
+        findViewById<TextView>(R.id.tvSmDone).text = "${StoryStore.smDone}/${StoryStore.smCount}\nGöndərilən"
+        findViewById<TextView>(R.id.tvSmSkip).text = "${StoryStore.smSkip}\nKeçilən"
+        findViewById<TextView>(R.id.tvSmFail).text = "${StoryStore.smFail}\nProblem"
         findViewById<TextView>(R.id.tvDStatus).text = if (Store.mode == "dm" || Store.state == "idle") st else "Başqa bölmə işləyir"
         findViewById<TextView>(R.id.tvDDone).text = "${StoryStore.dmDone}/${StoryStore.dmCount}\nSilinən"
         findViewById<TextView>(R.id.tvDSkip).text = "${StoryStore.dmSkip}\nQorunan"
@@ -918,6 +1007,12 @@ class MainActivity : Activity() {
                         "keçilən=${Store.profiles.count { it.status == Store.SKIP }}, cins=${Store.gender}, " +
                         "açıq=${Store.allowOpen}, qapalı=${Store.allowPrivate}"
                     writeTo(uri, DiagLog.report("follow", Store.statusText, sum))
+                    toast("Diaqnostika faylı saxlanıldı")
+                }
+                11 -> {
+                    val sum = "göndərilən=${StoryStore.smDone}, keçilən=${StoryStore.smSkip}, problem=${StoryStore.smFail}, say=${StoryStore.smCount}, " +
+                        "mənbə=${StoryStore.smSrc}, gecikmə=${StoryStore.smMin}-${StoryStore.smMax}, yadda=${StoryStore.smSentCount()}"
+                    writeTo(uri, DiagLog.report("send", Store.statusText, sum))
                     toast("Diaqnostika faylı saxlanıldı")
                 }
                 10 -> {

@@ -213,8 +213,8 @@
                 <LinearLayout android:id="@+id/tileDm" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="5dp" android:background="@drawable/bg_tile" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:minHeight="92dp" android:orientation="horizontal" android:padding="12dp">
                     <ImageView android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/g_teal" android:padding="12dp" android:src="@drawable/ic_chat" />
                     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp" android:orientation="vertical">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Mesaj sil" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" />
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Söhbətləri təmizlə" android:textColor="#B4AACF" android:textSize="11sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Mesaj" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Göndər və sil" android:textColor="#B4AACF" android:textSize="11sp" />
                     </LinearLayout>
                     <ImageView android:layout_width="24dp" android:layout_height="24dp" android:background="@drawable/bg_chev" android:padding="4dp" android:src="@drawable/ic_chev" />
                 </LinearLayout>
@@ -1374,13 +1374,64 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- ======================= MESAJ SİL BÖLMƏSİ ======================= -->
+        <!-- ======================= MESAJ BÖLMƏSİ ======================= -->
         <LinearLayout
             android:id="@+id/secDm"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                <Button android:id="@+id/btnMsgTabSend" android:layout_width="0dp" android:layout_height="52dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_purple" android:text="Mesaj göndər" android:textColor="#FFFFFF" android:textSize="15sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="15sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnMsgTabDel" android:layout_width="0dp" android:layout_height="52dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Mesaj sil" android:textColor="#FFFFFF" android:textSize="15sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="15sp" android:autoSizeStepGranularity="1sp" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/boxSend" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/bg_card" android:orientation="vertical" android:padding="12dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Postun linki" android:textColor="#B79CFF" android:textSize="13sp" />
+                <EditText android:id="@+id/etSmLink" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:background="#1E1E2A" android:hint="instagram.com/p/XXXXXXX/" android:inputType="textUri" android:minHeight="46dp" android:paddingLeft="10dp" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Kimə yazılsın" android:textColor="#B79CFF" android:textSize="13sp" />
+                <RadioGroup android:id="@+id/rgSmSrc" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <RadioButton android:id="@+id/rbSmLikes" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="44dp" android:text="Postu bəyənənlərə" android:textColor="#FFFFFF" android:textSize="15sp" />
+                    <RadioButton android:id="@+id/rbSmComments" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="44dp" android:text="Şərh yazanlara" android:textColor="#FFFFFF" android:textSize="15sp" />
+                    <RadioButton android:id="@+id/rbSmBoth" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="44dp" android:text="Hər ikisinə (əvvəl bəyənənlər, sonra şərh yazanlar)" android:textColor="#FFFFFF" android:textSize="15sp" />
+                </RadioGroup>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Mesaj mətni (hər sətir ayrı mesajdır, göndəriləndə təsadüfi biri seçilir)" android:textColor="#B79CFF" android:textSize="13sp" />
+                <EditText android:id="@+id/etSmText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:background="#1E1E2A" android:gravity="top" android:hint="Salam! ..." android:inputType="textMultiLine" android:minHeight="100dp" android:padding="10dp" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Neçə nəfərə mesaj getsin?" android:textColor="#B79CFF" android:textSize="13sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
+                    <EditText android:id="@+id/etSmCount" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="#1E1E2A" android:hint="say" android:inputType="number" android:maxLength="5" android:paddingLeft="10dp" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
+                </LinearLayout>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Hər mesajdan sonra gözləmə: min / max (saniyə)" android:textColor="#B79CFF" android:textSize="13sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
+                    <EditText android:id="@+id/etSmMin" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="#1E1E2A" android:hint="min" android:inputType="number" android:maxLength="4" android:paddingLeft="10dp" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
+                    <EditText android:id="@+id/etSmMax" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="#1E1E2A" android:hint="max" android:inputType="number" android:maxLength="4" android:paddingLeft="10dp" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
+                </LinearLayout>
+                <TextView android:id="@+id/tvSmNote" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="#B4AACF" android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView android:id="@+id/tvSmStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Hazırdır" android:textColor="#B79CFF" android:textSize="15sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
+                <TextView android:id="@+id/tvSmDone" style="@style/StatCard" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
+                <TextView android:id="@+id/tvSmSkip" style="@style/StatCard" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
+                <TextView android:id="@+id/tvSmFail" style="@style/StatCard" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                <Button android:id="@+id/btnSmStart" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_purple" android:text="START" android:textColor="#FFFFFF" android:textSize="24sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnSmStop" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_white" android:text="STOP" android:textColor="#0B0B0F" android:textSize="24sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Button android:id="@+id/btnSmPause" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="PAUSE" android:textColor="#FFFFFF" android:textSize="14sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnSmResume" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="DAVAM ET" android:textColor="#FFFFFF" android:textSize="14sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnSmDiag" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Diaqnostika" android:textColor="#B79CFF" android:textSize="12sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Button android:id="@+id/btnSmClear" android:layout_width="0dp" android:layout_height="46dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Göndərilənlər siyahısını təmizlə" android:textColor="#B4AACF" android:textSize="12sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
+            </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/boxDel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -1419,6 +1470,7 @@
                 <Button android:id="@+id/btnDPause" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="PAUSE" android:textColor="#FFFFFF" android:textSize="14sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
                 <Button android:id="@+id/btnDResume" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="DAVAM ET" android:textColor="#FFFFFF" android:textSize="14sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
                 <Button android:id="@+id/btnDDiag" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Diaqnostika" android:textColor="#B79CFF" android:textSize="12sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
+            </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

@@ -46,6 +46,7 @@ object StoryStore {
         file = File(app.filesDir, "stories.tsv")
         load()
         lkDoneSet.addAll(prefs?.getStringSet("lkDone", emptySet()) ?: emptySet())
+        smSent.addAll(prefs?.getStringSet("smSent", emptySet()) ?: emptySet())
         ready = true
     }
 
@@ -239,6 +240,34 @@ object StoryStore {
         get() = gi("dmMax", 12); set(v) = si("dmMax", v)
     var dmKeep: String
         get() = gs("dmKeep", ""); set(v) = ss("dmKeep", v)
+    // ---------- MESAJ GÖNDƏR ----------
+    @Volatile var smDone = 0
+    @Volatile var smFail = 0
+    @Volatile var smSkip = 0
+    @Volatile var smActive = false
+    var smLink: String
+        get() = gs("smLink", ""); set(v) = ss("smLink", v)
+    var smSrc: String
+        get() = gs("smSrc", "both"); set(v) = ss("smSrc", v)
+    var smText: String
+        get() = gs("smText", ""); set(v) = ss("smText", v)
+    var smCount: Int
+        get() = gi("smCount", 30); set(v) = si("smCount", v)
+    var smMin: Int
+        get() = gi("smMin", 25); set(v) = si("smMin", v)
+    var smMax: Int
+        get() = gi("smMax", 60); set(v) = si("smMax", v)
+    fun smMessages(): List<String> = smText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+
+    private val smSent = HashSet<String>()
+    @Synchronized fun smWas(n: String) = smSent.contains(n)
+    @Synchronized fun smAdd(n: String) {
+        smSent.add(n)
+        prefs?.edit()?.putStringSet("smSent", HashSet(smSent))?.apply()
+    }
+    @Synchronized fun smClear() { smSent.clear(); prefs?.edit()?.remove("smSent")?.apply() }
+    @Synchronized fun smSentCount() = smSent.size
+
     @Volatile var ufDone = 0
     @Volatile var ufFail = 0
     var ufCount: Int
