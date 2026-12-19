@@ -94,6 +94,7 @@ class MainActivity : Activity() {
         Store.init(this)
         StoryStore.init(this)
         Requests.init(this)
+        Accounts.init(this)
         setContentView(R.layout.activity_main)
 
         banner = findViewById(R.id.banner)
@@ -124,6 +125,7 @@ class MainActivity : Activity() {
         bindUnf()
         bindDm()
         bindWd()
+        bindAccounts()
         bindShell()
         showTab("home")
     }
@@ -169,7 +171,7 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.navAbout).setOnClickListener {
             android.app.AlertDialog.Builder(this)
                 .setTitle("Auditoriya İdarəsi")
-                .setMessage("Instagram hesabınızı Giriş xidməti vasitəsilə idarə edən köməkçi: Follow, Story izlə, Like, Qeyd, Unfollow və Mesaj sil bölmələri.\n\nProqram parol saxlamır və heç bir məlumatı internetə göndərmir. Qeyd və diaqnostika faylları yalnız sizin telefonda yaranır.\n\nXəbərdarlıq: avtomatik əməliyyatlar Instagram qaydalarına zidd ola bilər və hesaba məhdudiyyət gətirə bilər. Az say və uzun gecikmə ilə istifadə edin.")
+                .setMessage("Instagram hesabınızı Giriş xidməti vasitəsilə idarə edən köməkçi: Follow, Story izlə, Like, Qeyd, Unfollow və Mesaj sil bölmələri.\n\nProqram parol saxlamır və heç bir məlumatı internetə göndərmir. Qeyd və diaqnostika faylları yalnız sizin telefonda yaranır.\n\nDaimi qayda: Ərəb, Fars, Rus (Kiril) və Erməni yazısı olan profillərə follow, like, stori baxışı və şərh bəyənməsi edilmir.\n\nXəbərdarlıq: avtomatik əməliyyatlar Instagram qaydalarına zidd ola bilər və hesaba məhdudiyyət gətirə bilər. Az say və uzun gecikmə ilə istifadə edin.")
                 .setPositiveButton("Bağla", null)
                 .show()
         }
@@ -200,6 +202,68 @@ class MainActivity : Activity() {
         tabFollow.setBackgroundResource(if (t == "follow") R.drawable.bg_purple else R.drawable.bg_card)
         tabStory.setBackgroundResource(if (t == "story") R.drawable.bg_purple else R.drawable.bg_card)
         tabLike.setBackgroundResource(if (t == "like") R.drawable.bg_purple else R.drawable.bg_card)
+    }
+
+    // ================= HESABLAR =================
+    private var accShownVersion = -1
+
+    private fun bindAccounts() {
+        findViewById<Button>(R.id.btnAccAdd).setOnClickListener {
+            val et = findViewById<EditText>(R.id.etAccName)
+            if (Accounts.add(et.text.toString())) { et.setText("") } else toast("İstifadəçi adı düzgün deyil (hərf, rəqəm, nöqtə, alt xətt)")
+        }
+        findViewById<Button>(R.id.btnAccDiag).setOnClickListener { exportDiag("hesab", 10) }
+        findViewById<View>(R.id.rowHomeAcc).setOnClickListener { chooseAccount() }
+    }
+
+    private fun chooseAccount() {
+        val l = Accounts.list()
+        if (l.isEmpty()) {
+            toast("Əvvəlcə Ayarlar bölməsində hesab adlarını əlavə edin")
+            showTab("settings")
+            return
+        }
+        val items = arrayOf("Seçilməyib (Instagram-da açıq olan hesab)") + l.map { "@$it" }
+        val cur = if (Accounts.selected.isEmpty()) 0 else l.indexOf(Accounts.selected) + 1
+        AlertDialog.Builder(this)
+            .setTitle("Hansı hesabda işləyək?")
+            .setSingleChoiceItems(items, cur) { d, which ->
+                Accounts.selected = if (which == 0) "" else l[which - 1]
+                d.dismiss()
+            }
+            .setNegativeButton("Bağla", null)
+            .show()
+    }
+
+    private fun refreshAccounts() {
+        val sel = Accounts.selected
+        findViewById<TextView>(R.id.tvHomeAcc).text =
+            if (sel.isEmpty()) "Hesab: seçilməyib" else "Hesab: @$sel"
+        if (accShownVersion == Accounts.version) return
+        accShownVersion = Accounts.version
+        val box = findViewById<LinearLayout>(R.id.llAccList)
+        box.removeAllViews()
+        val l = Accounts.list()
+        if (l.isEmpty()) {
+            box.addView(TextView(this).apply { text = "Hələ hesab əlavə edilməyib"; setTextColor(Color.parseColor("#8A8A99")); textSize = 13f })
+            return
+        }
+        for (n in l) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(0, 4, 0, 4) }
+            val rb = android.widget.RadioButton(this).apply {
+                text = "@$n"; setTextColor(Color.WHITE); textSize = 15f
+                isChecked = n == sel
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener { Accounts.selected = if (Accounts.selected == n) "" else n }
+            }
+            val del = Button(this).apply {
+                text = "Sil"; isAllCaps = false; textSize = 12f; setTextColor(Color.WHITE)
+                setBackgroundResource(R.drawable.bg_card)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 90)
+                setOnClickListener { Accounts.remove(n) }
+            }
+            row.addView(rb); row.addView(del); box.addView(row)
+        }
     }
 
     // ================= QAPALI SORĞULAR =================
@@ -247,8 +311,7 @@ class MainActivity : Activity() {
             .setMessage(question)
             .setNegativeButton("Ləğv et", null)
             .setPositiveButton("Davam") { _, _ ->
-                val err = service()?.startWithdraw(names)
-                if (err != null) toast(err)
+                service()?.withAccount { val err = service()?.startWithdraw(names); if (err != null) toast(err) }
             }
             .show()
     }
@@ -325,8 +388,7 @@ class MainActivity : Activity() {
             .setMessage("$n gələn qutunuzdan silinəcək. Bu geri qaytarılmır.")
             .setNegativeButton("Ləğv et", null)
             .setPositiveButton("Sil") { _, _ ->
-                val err = service()?.startDm()
-                if (err != null) toast(err)
+                service()?.withAccount { val err = service()?.startDm(); if (err != null) toast(err) }
             }
             .show()
     }
@@ -361,8 +423,10 @@ class MainActivity : Activity() {
         if (Store.state == "paused") { s.resume(); return }
         if (Store.state == "running") { toast("Artıq işləyir"); return }
         saveUnfFields()
-        val err = s.startUnfollow()
-        if (err != null) toast(err)
+        s.withAccount {
+            val err = s.startUnfollow()
+            if (err != null) toast(err)
+        }
     }
 
     // ================= QEYD =================
@@ -457,8 +521,10 @@ class MainActivity : Activity() {
         if (!StoryStore.lkPhoto && !StoryStore.lkVideo && !StoryStore.lkReel) { toast("Foto, video və ya reels-dən ən azı birini seçin"); return }
         if (StoryStore.lkSrc != "feed" && !StoryStore.lkPosts && !StoryStore.lkStories) { toast("Ən azı post və ya stori seçin"); return }
         if (StoryStore.lkSrc != "feed" && StoryStore.lkLink.isEmpty()) { toast("Əvvəlcə post linkini yapışdırın"); return }
-        val err = s.startLikes()
-        if (err != null) toast(err)
+        s.withAccount {
+            val err = s.startLikes()
+            if (err != null) toast(err)
+        }
     }
 
     // ================= FOLLOW =================
@@ -489,6 +555,9 @@ class MainActivity : Activity() {
             Store.gender = when (id) { R.id.rbFemale -> "female"; R.id.rbMale -> "male"; else -> "all" }
             note.visibility = if (Store.gender == "all") View.GONE else View.VISIBLE
         }
+        val rgName = findViewById<RadioGroup>(R.id.rgNameMode)
+        rgName.check(if (Store.nameMode == "names") R.id.rbNameOnly else R.id.rbNameAll)
+        rgName.setOnCheckedChangeListener { _, id -> Store.nameMode = if (id == R.id.rbNameOnly) "names" else "all" }
         val rgSrc = findViewById<RadioGroup>(R.id.rgPostSrc)
         rgSrc.check(when (Store.postSource) { "comments" -> R.id.rbFComments; "both" -> R.id.rbFBoth; else -> R.id.rbFLikers })
         rgSrc.setOnCheckedChangeListener { _, id ->
@@ -524,7 +593,7 @@ class MainActivity : Activity() {
         val link = findViewById<EditText>(R.id.etPost).text.toString().trim()
         Store.lastLink = link
         if (link.isEmpty()) { toast("Əvvəlcə post linkini yapışdırın"); return }
-        if (!s.startFromPost(link)) toast("Link tanınmadı. Nümunə: instagram.com/p/XXXXXXX/")
+        s.withAccount { if (!s.startFromPost(link)) toast("Link tanınmadı. Nümunə: instagram.com/p/XXXXXXX/") }
     }
 
     // ================= STORİ =================
@@ -643,8 +712,10 @@ class MainActivity : Activity() {
         if (Store.state == "paused") { s.resume(); return }
         if (Store.state == "running") { toast("Artıq işləyir"); return }
         saveStoryFields()
-        val err = s.startStories()
-        if (err != null) toast(err)
+        s.withAccount {
+            val err = s.startStories()
+            if (err != null) toast(err)
+        }
     }
 
     // ================= ümumi =================
@@ -709,6 +780,8 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.tvUStatus).text = if (Store.mode == "unfollow" || Store.state == "idle") st else "Başqa bölmə işləyir"
         findViewById<TextView>(R.id.tvUDone).text = "${StoryStore.ufDone}/${StoryStore.ufCount}\nÇıxarılan"
         findViewById<TextView>(R.id.tvUFail).text = "${StoryStore.ufFail}\nProblem"
+
+        refreshAccounts()
 
         // qapalı sorğular
         findViewById<TextView>(R.id.tvWdInfo).text =
@@ -845,6 +918,11 @@ class MainActivity : Activity() {
                         "keçilən=${Store.profiles.count { it.status == Store.SKIP }}, cins=${Store.gender}, " +
                         "açıq=${Store.allowOpen}, qapalı=${Store.allowPrivate}"
                     writeTo(uri, DiagLog.report("follow", Store.statusText, sum))
+                    toast("Diaqnostika faylı saxlanıldı")
+                }
+                10 -> {
+                    val sum = "seçilmiş hesab var=${Accounts.selected.isNotEmpty()}, hesab sayı=${Accounts.list().size}"
+                    writeTo(uri, DiagLog.report("account", Store.statusText, sum))
                     toast("Diaqnostika faylı saxlanıldı")
                 }
                 9 -> {

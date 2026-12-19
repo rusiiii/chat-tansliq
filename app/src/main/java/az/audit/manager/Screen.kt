@@ -74,7 +74,7 @@ object Screen {
     private val profileRe = Regex("go to\\s+([a-z0-9._]+)['’]s\\s+profile", RegexOption.IGNORE_CASE)
     private val ownerRe = Regex("([a-z0-9._]+)['’]s\\s+(?:profile|story)", RegexOption.IGNORE_CASE)
 
-    fun norm(s: CharSequence?): String = s?.toString()?.trim()?.lowercase(Locale.ROOT) ?: ""
+    fun norm(s: CharSequence?): String = s?.toString()?.trim()?.lowercase(Locale.ROOT)?.replace("\u0307", "") ?: ""
 
     /** Bütün elementlər, oxuma sırası ilə. */
     fun ordered(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {

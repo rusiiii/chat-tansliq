@@ -69,7 +69,7 @@
                 android:background="@drawable/bg_purple"
                 android:text="FOLLOW"
                 android:textColor="#FFFFFF"
-                android:textStyle="bold" />
+                android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
 
             <Button
                 android:id="@+id/tabStory"
@@ -80,7 +80,7 @@
                 android:background="@drawable/bg_card"
                 android:text="STORİ"
                 android:textColor="#FFFFFF"
-                android:textStyle="bold" />
+                android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
 
             <Button
                 android:id="@+id/tabLike"
@@ -91,7 +91,7 @@
                 android:background="@drawable/bg_card"
                 android:text="LIKE"
                 android:textColor="#FFFFFF"
-                android:textStyle="bold" />
+                android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
 
             <Button
                 android:id="@+id/tabRec"
@@ -102,7 +102,7 @@
                 android:background="@drawable/bg_card"
                 android:text="QEYD"
                 android:textColor="#FFFFFF"
-                android:textStyle="bold" />
+                android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
 
             <Button
                 android:id="@+id/tabUnf"
@@ -114,7 +114,7 @@
                 android:text="UNFOLLOW"
                 android:textColor="#FFFFFF"
                 android:textSize="11sp"
-                android:textStyle="bold" />
+                android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="11sp" android:autoSizeStepGranularity="1sp" />
 
             <Button
                 android:id="@+id/tabDm"
@@ -126,7 +126,7 @@
                 android:text="MESAJ"
                 android:textColor="#FFFFFF"
                 android:textSize="11sp"
-                android:textStyle="bold" />
+                android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="11sp" android:autoSizeStepGranularity="1sp" />
         </LinearLayout>
 
 
@@ -160,7 +160,13 @@
             </LinearLayout>
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:orientation="horizontal">
-                <LinearLayout android:id="@+id/tileFollow" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="5dp" android:background="@drawable/bg_tile" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:minHeight="92dp" android:orientation="horizontal" android:padding="12dp">
+                <LinearLayout android:id="@+id/rowHomeAcc" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_tile" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:minHeight="52dp" android:orientation="horizontal" android:paddingLeft="14dp" android:paddingRight="12dp">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_group" />
+                <TextView android:id="@+id/tvHomeAcc" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:text="Hesab: seçilməyib" android:textColor="#FFFFFF" android:textSize="15sp" />
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:background="@drawable/bg_chev" android:padding="4dp" android:src="@drawable/ic_chev" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/tileFollow" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="5dp" android:background="@drawable/bg_tile" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:minHeight="92dp" android:orientation="horizontal" android:padding="12dp">
                     <ImageView android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/g_orange" android:padding="12dp" android:src="@drawable/ic_person_add" />
                     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp" android:orientation="vertical">
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Follow" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" />
@@ -243,9 +249,19 @@
             android:orientation="vertical"
             android:visibility="gone">
             <TextView android:id="@+id/tvSetAcc" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_hero" android:padding="16dp" android:textColor="#E4DDF7" android:textSize="15sp" />
-            <Button android:id="@+id/btnSetAcc" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="10dp" android:background="@drawable/bg_purple" android:text="Giriş xidmətini aç" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" />
-            <Button android:id="@+id/btnSetBat" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="10dp" android:background="@drawable/bg_tile" android:text="Batareya məhdudiyyətini aç" android:textColor="#FFFFFF" android:textSize="15sp" />
+            <Button android:id="@+id/btnSetAcc" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="10dp" android:background="@drawable/bg_purple" android:text="Giriş xidmətini aç" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="16sp" android:autoSizeStepGranularity="1sp" />
+            <Button android:id="@+id/btnSetBat" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="10dp" android:background="@drawable/bg_tile" android:text="Batareya məhdudiyyətini aç" android:textColor="#FFFFFF" android:textSize="15sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="15sp" android:autoSizeStepGranularity="1sp" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Uzun işlər üçün Giriş xidməti aktiv olmalı, Auditoriya İdarəsi üçün batareya məhdudiyyəti isə söndürülməlidir. Yoxsa telefon proqramı yuxuya göndərə bilər." android:textColor="#B4AACF" android:textSize="12sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:background="@drawable/bg_hero" android:orientation="vertical" android:padding="12dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Hesablarım" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Instagram-da əlavə etdiyiniz hesabların istifadəçi adlarını yazın (parol yazılmır). Dairəni seçdiyiniz hesab hər əməliyyatdan əvvəl avtomatik açılır. Seçimi ana ekrandakı Hesab sətrindən də dəyişə bilərsiniz." android:textColor="#D0D0DC" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                    <EditText android:id="@+id/etAccName" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="#1E1E2A" android:hint="istifadəçi_adı" android:inputType="textNoSuggestions" android:maxLength="30" android:paddingLeft="10dp" android:singleLine="true" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
+                    <Button android:id="@+id/btnAccAdd" android:layout_width="wrap_content" android:layout_height="46dp" android:background="@drawable/bg_purple" android:paddingLeft="16dp" android:paddingRight="16dp" android:text="Əlavə et" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="14sp" />
+                </LinearLayout>
+                <LinearLayout android:id="@+id/llAccList" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="vertical" />
+                <Button android:id="@+id/btnAccDiag" android:layout_width="match_parent" android:layout_height="46dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:text="Hesab keçidi diaqnostikası" android:textAllCaps="false" android:textColor="#B79CFF" android:textSize="13sp" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- ======================= FOLLOW BÖLMƏSİ ======================= -->
@@ -289,29 +305,29 @@
                     android:id="@+id/rgPostSrc"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:orientation="vertical">
 
                     <RadioButton
                         android:id="@+id/rbFLikers"
-                        android:layout_width="0dp"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
+                        
                         android:text="Bəyənən"
                         android:textColor="#FFFFFF" />
 
                     <RadioButton
                         android:id="@+id/rbFComments"
-                        android:layout_width="0dp"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
+                        
                         android:text="Şərh yazan"
                         android:textColor="#FFFFFF" />
 
                     <RadioButton
                         android:id="@+id/rbFBoth"
-                        android:layout_width="0dp"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
+                        
                         android:text="Hər ikisi"
                         android:textColor="#FFFFFF" />
                 </RadioGroup>
@@ -336,32 +352,56 @@
                     android:id="@+id/rgGender"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:orientation="vertical">
 
                     <RadioButton
                         android:id="@+id/rbAll"
-                        android:layout_width="0dp"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
+                        
                         android:text="Hamısı"
                         android:textColor="#FFFFFF" />
 
                     <RadioButton
                         android:id="@+id/rbFemale"
-                        android:layout_width="0dp"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
+                        
                         android:text="Qadın"
                         android:textColor="#FFFFFF" />
 
                     <RadioButton
                         android:id="@+id/rbMale"
-                        android:layout_width="0dp"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
+                        
                         android:text="Kişi"
                         android:textColor="#FFFFFF" />
                 </RadioGroup>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Adlar necə nəzərə alınsın?"
+                    android:textColor="#B79CFF"
+                    android:textSize="13sp" />
+
+                <RadioGroup
+                    android:id="@+id/rgNameMode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <RadioButton android:id="@+id/rbNameAll" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Adları nəzərə almadan (nik, ad, hər cür yazılış)" android:textColor="#FFFFFF" />
+                    <RadioButton android:id="@+id/rbNameOnly" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Adları nəzərə alaraq (yalnız düzgün yazılmış adı olanlar)" android:textColor="#FFFFFF" />
+                </RadioGroup>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Düzgün ad: Latın hərfləri, hər söz baş hərflə (məs. Aysel Məmmədova). Rəqəm, emoji, nik və ya hamısı böyük/kiçik hərflə yazılanlar keçilir. Ərəb, Fars, Rus və Erməni yazısı olan profillərə heç vaxt toxunulmur."
+                    android:textColor="#8A8A99"
+                    android:textSize="11sp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -468,7 +508,7 @@
                     android:text="START"
                     android:textColor="#FFFFFF"
                     android:textSize="24sp"
-                    android:textStyle="bold" />
+                    android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp" />
 
                 <Button
                     android:id="@+id/btnStop"
@@ -480,7 +520,7 @@
                     android:text="STOP"
                     android:textColor="#0B0B0F"
                     android:textSize="24sp"
-                    android:textStyle="bold" />
+                    android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -496,7 +536,7 @@
                     android:layout_weight="1"
                     android:background="@drawable/bg_card"
                     android:text="PAUSE"
-                    android:textColor="#FFFFFF" />
+                    android:textColor="#FFFFFF" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
 
                 <Button
                     android:id="@+id/btnResume"
@@ -506,7 +546,7 @@
                     android:layout_weight="1"
                     android:background="@drawable/bg_card"
                     android:text="DAVAM ET"
-                    android:textColor="#FFFFFF" />
+                    android:textColor="#FFFFFF" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -524,7 +564,7 @@
                     android:text="Parametrlər"
                     android:textAllCaps="false"
                     android:textColor="#B79CFF"
-                    android:textSize="12sp" />
+                    android:textSize="12sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
 
                 <Button
                     android:id="@+id/btnExport"
@@ -536,7 +576,7 @@
                     android:text="İxrac"
                     android:textAllCaps="false"
                     android:textColor="#B79CFF"
-                    android:textSize="12sp" />
+                    android:textSize="12sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
 
                 <Button
                     android:id="@+id/btnClear"
@@ -548,7 +588,7 @@
                     android:text="Təmizlə"
                     android:textAllCaps="false"
                     android:textColor="#B79CFF"
-                    android:textSize="12sp" />
+                    android:textSize="12sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
 
                 <Button
                     android:id="@+id/btnDiag"
@@ -560,7 +600,7 @@
                     android:text="Diaqnostika"
                     android:textAllCaps="false"
                     android:textColor="#B79CFF"
-                    android:textSize="12sp" />
+                    android:textSize="12sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
             </LinearLayout>
 
             <TextView
@@ -1020,7 +1060,7 @@
                     android:text="START"
                     android:textColor="#FFFFFF"
                     android:textSize="24sp"
-                    android:textStyle="bold" />
+                    android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp" />
 
                 <Button
                     android:id="@+id/btnSStop"
@@ -1032,7 +1072,7 @@
                     android:text="STOP"
                     android:textColor="#0B0B0F"
                     android:textSize="24sp"
-                    android:textStyle="bold" />
+                    android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -1048,7 +1088,7 @@
                     android:layout_weight="1"
                     android:background="@drawable/bg_card"
                     android:text="PAUSE"
-                    android:textColor="#FFFFFF" />
+                    android:textColor="#FFFFFF" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
 
                 <Button
                     android:id="@+id/btnSResume"
@@ -1058,7 +1098,7 @@
                     android:layout_weight="1"
                     android:background="@drawable/bg_card"
                     android:text="DAVAM ET"
-                    android:textColor="#FFFFFF" />
+                    android:textColor="#FFFFFF" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -1076,7 +1116,7 @@
                     android:text="İxrac"
                     android:textAllCaps="false"
                     android:textColor="#B79CFF"
-                    android:textSize="12sp" />
+                    android:textSize="12sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
 
                 <Button
                     android:id="@+id/btnSClear"
@@ -1088,7 +1128,7 @@
                     android:text="Təmizlə"
                     android:textAllCaps="false"
                     android:textColor="#B79CFF"
-                    android:textSize="12sp" />
+                    android:textSize="12sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
 
                 <Button
                     android:id="@+id/btnSDiag"
@@ -1100,7 +1140,7 @@
                     android:text="Diaqnostika"
                     android:textAllCaps="false"
                     android:textColor="#B79CFF"
-                    android:textSize="12sp" />
+                    android:textSize="12sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
             </LinearLayout>
 
             <ListView
@@ -1143,11 +1183,11 @@
                 android:orientation="vertical"
                 android:padding="12dp">
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Postdan kimləri götürək?" android:textColor="#B79CFF" android:textSize="13sp" />
-                <RadioGroup android:id="@+id/rgLSrc" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                    <RadioButton android:id="@+id/rbLLikers" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Bəyənən" android:textColor="#FFFFFF" />
-                    <RadioButton android:id="@+id/rbLComments" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Şərh yazan" android:textColor="#FFFFFF" />
-                    <RadioButton android:id="@+id/rbLBoth" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Hər ikisi" android:textColor="#FFFFFF" />
-                    <RadioButton android:id="@+id/rbLFeed" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Ana lent" android:textColor="#FFFFFF" />
+                <RadioGroup android:id="@+id/rgLSrc" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <RadioButton android:id="@+id/rbLLikers" android:layout_width="match_parent" android:layout_height="wrap_content"  android:text="Bəyənən" android:textColor="#FFFFFF" />
+                    <RadioButton android:id="@+id/rbLComments" android:layout_width="match_parent" android:layout_height="wrap_content"  android:text="Şərh yazan" android:textColor="#FFFFFF" />
+                    <RadioButton android:id="@+id/rbLBoth" android:layout_width="match_parent" android:layout_height="wrap_content"  android:text="Hər ikisi" android:textColor="#FFFFFF" />
+                    <RadioButton android:id="@+id/rbLFeed" android:layout_width="match_parent" android:layout_height="wrap_content"  android:text="Ana lent" android:textColor="#FFFFFF" />
                 </RadioGroup>
             </LinearLayout>
             <LinearLayout
@@ -1207,16 +1247,16 @@
             </LinearLayout>
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
-                <Button android:id="@+id/btnLStart" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_purple" android:text="START" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" />
-                <Button android:id="@+id/btnLStop" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_white" android:text="STOP" android:textColor="#0B0B0F" android:textSize="24sp" android:textStyle="bold" />
+                <Button android:id="@+id/btnLStart" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_purple" android:text="START" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnLStop" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_white" android:text="STOP" android:textColor="#0B0B0F" android:textSize="24sp" android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp" />
             </LinearLayout>
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                <Button android:id="@+id/btnLPause" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="PAUSE" android:textColor="#FFFFFF" android:textSize="14sp" android:textAllCaps="false" />
-                <Button android:id="@+id/btnLResume" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="DAVAM ET" android:textColor="#FFFFFF" android:textSize="14sp" android:textAllCaps="false" />
+                <Button android:id="@+id/btnLPause" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="PAUSE" android:textColor="#FFFFFF" android:textSize="14sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnLResume" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="DAVAM ET" android:textColor="#FFFFFF" android:textSize="14sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
             </LinearLayout>
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                <Button android:id="@+id/btnLClear" android:layout_width="0dp" android:layout_height="46dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Siyahını təmizlə" android:textColor="#B79CFF" android:textSize="12sp" android:textAllCaps="false" />
-                <Button android:id="@+id/btnLDiag" android:layout_width="0dp" android:layout_height="46dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Diaqnostika" android:textColor="#B79CFF" android:textSize="12sp" android:textAllCaps="false" />
+                <Button android:id="@+id/btnLClear" android:layout_width="0dp" android:layout_height="46dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Siyahını təmizlə" android:textColor="#B79CFF" android:textSize="12sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnLDiag" android:layout_width="0dp" android:layout_height="46dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Diaqnostika" android:textColor="#B79CFF" android:textSize="12sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -1248,45 +1288,12 @@
                 android:textSize="15sp" />
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
-                <Button android:id="@+id/btnRStart" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_purple" android:text="START" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" />
-                <Button android:id="@+id/btnRStop" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_white" android:text="STOP" android:textColor="#0B0B0F" android:textSize="24sp" android:textStyle="bold" />
+                <Button android:id="@+id/btnRStart" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_purple" android:text="START" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnRStop" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_white" android:text="STOP" android:textColor="#0B0B0F" android:textSize="24sp" android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp" />
             </LinearLayout>
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                <Button android:id="@+id/btnRSave" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Faylı saxla" android:textAllCaps="false" android:textColor="#FFFFFF" />
-                <Button android:id="@+id/btnRClear" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Sil" android:textAllCaps="false" android:textColor="#B79CFF" />
-            </LinearLayout>
-
-            <!-- Qapalı profil sorğuları -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/bg_hero"
-                android:orientation="vertical"
-                android:padding="12dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Qapalı profil sorğuları" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" />
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="FOLLOW bölməsində yalnız qapalı profillər + say (məs. 30) seçib başladın. Sorğu göndərilən hər qapalı profil buraya yazılır. Sonra qəbul etməyənlərin sorğusunu buradan geri çəkə bilərsiniz. Qəbul edənlərə toxunulmur." android:textColor="#D0D0DC" android:textSize="12sp" />
-                <TextView android:id="@+id/tvWdInfo" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="#B79CFF" android:textSize="14sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Neçə saatdan köhnə sorğular geri çəkilsin? (0 = hamısı)" android:textColor="#B79CFF" android:textSize="13sp" />
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
-                    <EditText android:id="@+id/etWdHours" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="#1E1E2A" android:hint="saat" android:inputType="number" android:maxLength="4" android:paddingLeft="10dp" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
-                </LinearLayout>
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Hər geri çəkmədən sonra gözləmə: min / max (saniyə)" android:textColor="#B79CFF" android:textSize="13sp" />
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
-                    <EditText android:id="@+id/etWdMin" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="#1E1E2A" android:hint="min" android:inputType="number" android:maxLength="4" android:paddingLeft="10dp" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
-                    <EditText android:id="@+id/etWdMax" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="#1E1E2A" android:hint="max" android:inputType="number" android:maxLength="4" android:paddingLeft="10dp" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
-                </LinearLayout>
-                <TextView android:id="@+id/tvWdStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Hazırdır" android:textColor="#E4DDF7" android:textSize="14sp" />
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
-                    <Button android:id="@+id/btnWdStart" android:layout_width="0dp" android:layout_height="60dp" android:layout_margin="4dp" android:layout_weight="2" android:background="@drawable/bg_purple" android:text="Sorğuları geri çək" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" />
-                    <Button android:id="@+id/btnWdStop" android:layout_width="0dp" android:layout_height="60dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_white" android:text="STOP" android:textColor="#0B0B0F" android:textSize="16sp" android:textStyle="bold" />
-                </LinearLayout>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                    <Button android:id="@+id/btnWdClear" android:layout_width="0dp" android:layout_height="46dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Siyahını sil" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="13sp" />
-                    <Button android:id="@+id/btnWdDiag" android:layout_width="0dp" android:layout_height="46dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Diaqnostika" android:textAllCaps="false" android:textColor="#B79CFF" android:textSize="13sp" />
-                </LinearLayout>
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Siyahı (hər profilin qarşısında tək geri çək düyməsi)" android:textColor="#B79CFF" android:textSize="13sp" />
-                <LinearLayout android:id="@+id/llWdList" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+                <Button android:id="@+id/btnRSave" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Faylı saxla" android:textAllCaps="false" android:textColor="#FFFFFF" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnRClear" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Sil" android:textAllCaps="false" android:textColor="#B79CFF" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -1325,13 +1332,45 @@
             </LinearLayout>
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
-                <Button android:id="@+id/btnUStart" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_purple" android:text="START" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" />
-                <Button android:id="@+id/btnUStop" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_white" android:text="STOP" android:textColor="#0B0B0F" android:textSize="24sp" android:textStyle="bold" />
+                <Button android:id="@+id/btnUStart" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_purple" android:text="START" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnUStop" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_white" android:text="STOP" android:textColor="#0B0B0F" android:textSize="24sp" android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp" />
             </LinearLayout>
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                <Button android:id="@+id/btnUPause" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="PAUSE" android:textColor="#FFFFFF" android:textSize="14sp"  />
-                <Button android:id="@+id/btnUResume" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="DAVAM ET" android:textColor="#FFFFFF" android:textSize="14sp"  />
-                <Button android:id="@+id/btnUDiag" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Diaqnostika" android:textColor="#B79CFF" android:textSize="12sp" android:textAllCaps="false" />
+                <Button android:id="@+id/btnUPause" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="PAUSE" android:textColor="#FFFFFF" android:textSize="14sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnUResume" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="DAVAM ET" android:textColor="#FFFFFF" android:textSize="14sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnUDiag" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Diaqnostika" android:textColor="#B79CFF" android:textSize="12sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
+            </LinearLayout>
+            <!-- Qapalı profil sorğuları -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_hero"
+                android:orientation="vertical"
+                android:padding="12dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Qapalı profil sorğuları" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="FOLLOW bölməsində yalnız qapalı profillər + say (məs. 30) seçib başladın. Sorğu göndərilən hər qapalı profil buraya yazılır. Sonra qəbul etməyənlərin sorğusunu buradan geri çəkə bilərsiniz. Qəbul edənlərə toxunulmur." android:textColor="#D0D0DC" android:textSize="12sp" />
+                <TextView android:id="@+id/tvWdInfo" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="#B79CFF" android:textSize="14sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Neçə saatdan köhnə sorğular geri çəkilsin? (0 = hamısı)" android:textColor="#B79CFF" android:textSize="13sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
+                    <EditText android:id="@+id/etWdHours" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="#1E1E2A" android:hint="saat" android:inputType="number" android:maxLength="4" android:paddingLeft="10dp" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
+                </LinearLayout>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Hər geri çəkmədən sonra gözləmə: min / max (saniyə)" android:textColor="#B79CFF" android:textSize="13sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
+                    <EditText android:id="@+id/etWdMin" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="#1E1E2A" android:hint="min" android:inputType="number" android:maxLength="4" android:paddingLeft="10dp" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
+                    <EditText android:id="@+id/etWdMax" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="#1E1E2A" android:hint="max" android:inputType="number" android:maxLength="4" android:paddingLeft="10dp" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
+                </LinearLayout>
+                <TextView android:id="@+id/tvWdStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Hazırdır" android:textColor="#E4DDF7" android:textSize="14sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+                    <Button android:id="@+id/btnWdStart" android:layout_width="0dp" android:layout_height="60dp" android:layout_margin="4dp" android:layout_weight="2" android:background="@drawable/bg_purple" android:text="Sorğuları geri çək" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="16sp" android:autoSizeStepGranularity="1sp" />
+                    <Button android:id="@+id/btnWdStop" android:layout_width="0dp" android:layout_height="60dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_white" android:text="STOP" android:textColor="#0B0B0F" android:textSize="16sp" android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="16sp" android:autoSizeStepGranularity="1sp" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <Button android:id="@+id/btnWdClear" android:layout_width="0dp" android:layout_height="46dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Siyahını sil" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="13sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp" />
+                    <Button android:id="@+id/btnWdDiag" android:layout_width="0dp" android:layout_height="46dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Diaqnostika" android:textAllCaps="false" android:textColor="#B79CFF" android:textSize="13sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp" />
+                </LinearLayout>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Siyahı (hər profilin qarşısında tək geri çək düyməsi)" android:textColor="#B79CFF" android:textSize="13sp" />
+                <LinearLayout android:id="@+id/llWdList" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
             </LinearLayout>
         </LinearLayout>
 
@@ -1373,13 +1412,13 @@
             </LinearLayout>
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
-                <Button android:id="@+id/btnDStart" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_purple" android:text="START" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" />
-                <Button android:id="@+id/btnDStop" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_white" android:text="STOP" android:textColor="#0B0B0F" android:textSize="24sp" android:textStyle="bold" />
+                <Button android:id="@+id/btnDStart" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_purple" android:text="START" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnDStop" android:layout_width="0dp" android:layout_height="80dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_white" android:text="STOP" android:textColor="#0B0B0F" android:textSize="24sp" android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp" />
             </LinearLayout>
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                <Button android:id="@+id/btnDPause" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="PAUSE" android:textColor="#FFFFFF" android:textSize="14sp" />
-                <Button android:id="@+id/btnDResume" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="DAVAM ET" android:textColor="#FFFFFF" android:textSize="14sp" />
-                <Button android:id="@+id/btnDDiag" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Diaqnostika" android:textColor="#B79CFF" android:textSize="12sp" android:textAllCaps="false" />
+                <Button android:id="@+id/btnDPause" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="PAUSE" android:textColor="#FFFFFF" android:textSize="14sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnDResume" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="DAVAM ET" android:textColor="#FFFFFF" android:textSize="14sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
+                <Button android:id="@+id/btnDDiag" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Diaqnostika" android:textColor="#B79CFF" android:textSize="12sp" android:textAllCaps="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

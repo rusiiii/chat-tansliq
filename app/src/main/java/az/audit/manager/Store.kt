@@ -148,6 +148,9 @@ object Store {
     var auto: Boolean
         get() = prefs?.getBoolean("auto", true) ?: true
         set(v) { prefs?.edit()?.putBoolean("auto", v)?.apply() }
+    var nameMode: String
+        get() = prefs?.getString("nameMode", "all") ?: "all"
+        set(v) { prefs?.edit()?.putString("nameMode", v)?.apply() }
     var gender: String
         get() = prefs?.getString("gender", "all") ?: "all"
         set(v) { prefs?.edit()?.putString("gender", v)?.apply() }

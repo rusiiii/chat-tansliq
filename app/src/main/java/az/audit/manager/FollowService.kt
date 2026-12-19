@@ -49,6 +49,7 @@ class FollowService : AccessibilityService() {
         Store.init(this)
         StoryStore.init(this)
         Requests.init(this)
+        Accounts.init(this)
         instance = this
     }
 
@@ -56,6 +57,29 @@ class FollowService : AccessibilityService() {
     val unfollowBot: UnfollowBot by lazy { UnfollowBot(this) }
     val dmBot: DmBot by lazy { DmBot(this) }
     val withdrawBot: WithdrawBot by lazy { WithdrawBot(this) }
+    val accountBot: AccountBot by lazy { AccountBot(this) }
+
+    /** Seçilmiş hesab varsa əvvəlcə ona keçir, sonra [go] çağırılır. Seçilməyibsə dərhal [go]. */
+    fun withAccount(go: () -> Unit) {
+        val acc = Accounts.selected
+        if (acc.isEmpty()) { go(); return }
+        if (Store.state != "idle") { go(); return }
+        queue = null
+        Recorder.stop()
+        keepAwake(true)
+        Store.mode = "account"
+        Store.state = "running"
+        accountBot.start(acc) { ok, msg ->
+            if (Store.state != "running" || Store.mode != "account") return@start
+            if (ok) {
+                Store.state = "idle"; Store.mode = "follow"
+                keepAwake(false)
+                go()
+            } else {
+                finish("Hesaba keçilmədi: $msg. Diaqnostika düyməsi (Ayarlar → Hesablar) ilə fayl göndərin.")
+            }
+        }
+    }
     private var curPriv = ""
 
     fun startWithdraw(names: List<String>): String? {
@@ -70,7 +94,7 @@ class FollowService : AccessibilityService() {
         return r
     }
 
-    private fun secName() = when (Store.mode) { "story" -> "story"; "unfollow" -> "unfollow"; "dm" -> "dm"; "withdraw" -> "withdraw"; else -> "follow" }
+    private fun secName() = when (Store.mode) { "story" -> "story"; "unfollow" -> "unfollow"; "dm" -> "dm"; "withdraw" -> "withdraw"; "account" -> "account"; else -> "follow" }
 
     fun startDm(): String? {
         if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
@@ -770,10 +794,29 @@ class FollowService : AccessibilityService() {
     }
 
     // ---------- filtrlər: açıq/qapalı profil və cins ----------
-    private fun filterReason(root: AccessibilityNodeInfo, btn: AccessibilityNodeInfo): String? {
+    /** Follow düyməsinin təsvirindən göstərilən ad ("Follow Aysel Məmmədova" → "Aysel Məmmədova"). */
+    private fun displayNameOf(btn: AccessibilityNodeInfo): String? {
+        val cands = ArrayList<String>()
+        btn.contentDescription?.toString()?.let { cands.add(it) }
+        for (n in allNodes(btn)) n.contentDescription?.toString()?.let { cands.add(it) }
+        for (c in cands) {
+            val l = c.trim()
+            val ll = l.lowercase(Locale.ROOT)
+            for (f in FOLLOW.sortedByDescending { it.length }) {
+                if (ll.startsWith("$f ")) return l.substring(f.length + 1).trim()
+            }
+        }
+        return null
+    }
+
+    private fun filterReason(root: AccessibilityNodeInfo, btn: AccessibilityNodeInfo, user: String): String? {
         val priv = containsAny(root, privatePhrases)
         if (priv && !Store.allowPrivate) return "Qapalı profil (keçildi)"
         if (!priv && !Store.allowOpen) return "Açıq profil (keçildi)"
+        // daimi qayda: Ərəb/Fars, Rus (Kiril), Erməni yazısı
+        val dn = displayNameOf(btn)
+        if (Rules.anyBlocked(profileTexts(root, btn) + listOf(dn, user))) return "Qadağan olunmuş yazı (keçildi)"
+        if (Store.nameMode == "names" && !Rules.properName(dn, user)) return "Ad düzgün deyil / yoxdur (keçildi)"
         if (Store.gender != "all") {
             val g = Names.detect(profileTexts(root, btn))
             if (g == null) return "Cins təyin edilmədi (keçildi)"
@@ -856,7 +899,7 @@ class FollowService : AccessibilityService() {
             }
             return
         }
-        val skipReason = filterReason(root, btn)
+        val skipReason = filterReason(root, btn, p.name)
         if (skipReason != null) {
             record(p, Store.SKIP, skipReason); return
         }
@@ -927,7 +970,7 @@ class FollowService : AccessibilityService() {
     }
 
     // ---------- ekran oxuma ----------
-    private fun norm(s: CharSequence?): String = s?.toString()?.trim()?.lowercase(Locale.ROOT) ?: ""
+    private fun norm(s: CharSequence?): String = s?.toString()?.trim()?.lowercase(Locale.ROOT)?.replace("\u0307", "") ?: ""
 
     private fun findNode(root: AccessibilityNodeInfo, words: Set<String>): AccessibilityNodeInfo? {
         var fallback: AccessibilityNodeInfo? = null

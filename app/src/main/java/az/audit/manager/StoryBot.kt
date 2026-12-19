@@ -51,6 +51,19 @@ class StoryBot(private val svc: FollowService) {
         return posts && foll
     }
 
+    /** Daimi qayda: Ərəb/Fars, Kiril (Rus) və Erməni yazısı. [topFrac] — yalnız ekranın yuxarı hissəsi (profil başlığı). */
+    private fun blockedScreen(root: AccessibilityNodeInfo, topFrac: Double = 1.0): Boolean {
+        val hh = svc.resources.displayMetrics.heightPixels
+        val r = Rect()
+        for (n in Screen.ordered(root)) {
+            val t = n.text?.toString(); val d = n.contentDescription?.toString()
+            if (!Rules.hasBlockedScript(t) && !Rules.hasBlockedScript(d)) continue
+            n.getBoundsInScreen(r)
+            if (r.top < hh * topFrac) return true
+        }
+        return false
+    }
+
     private fun isPrivateScreen(root: AccessibilityNodeInfo): Boolean =
         Screen.ordered(root).any { n -> val t = Screen.norm(n.text); privWords.any { t.startsWith(it) } }
 
@@ -550,6 +563,13 @@ class StoryBot(private val svc: FollowService) {
                 val key = who + "|" + d
                 if (key in likedKeys) continue
                 likedKeys.add(key)
+                val rowBlocked = Screen.ordered(root).any { x ->
+                    if (x == n) return@any false
+                    val b = Rect(); x.getBoundsInScreen(b)
+                    Math.abs(b.centerY() - r.centerY()) < 230 &&
+                        (Rules.hasBlockedScript(x.text?.toString()) || Rules.hasBlockedScript(x.contentDescription?.toString()))
+                }
+                if (rowBlocked) { log("qadağan olunmuş yazı, şərh keçildi: @$who"); continue }
                 StoryStore.commentLikesTried++
                 val y = r.centerY()
                 svc.tapAt(n)
@@ -774,8 +794,22 @@ class StoryBot(private val svc: FollowService) {
         if (!running()) return
         val root = svc.rootInActiveWindow
         if (root != null && svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
-        if (root != null && (inViewer(root) || hasViewStoryBtn(root))) { act(); return }
+        if (root != null && (inViewer(root) || hasViewStoryBtn(root))) {
+            if (blockedScreen(root)) {
+                log("@$current: qadağan olunmuş yazı, keçilir")
+                svc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                if (current != null) finalizeUser(StoryStore.SKIP, "Qadağan olunmuş yazı")
+                later(1200) { afterUser() }
+                return
+            }
+            act(); return
+        }
         if (root != null && isProfileScreen(root)) {
+            if (blockedScreen(root, 0.40)) {
+                log("@$current: qadağan olunmuş yazı, keçilir")
+                if (current != null) finalizeUser(StoryStore.SKIP, "Qadağan olunmuş yazı")
+                afterUser(); return
+            }
             val priv = isPrivateScreen(root)
             log("@$current: ${if (priv) "gizli hesab" else "aktiv stori yoxdur"}, keçilir")
             dumpAs(root, if (priv) "gizli-hesab" else "stori-yoxdur")
@@ -872,6 +906,28 @@ class StoryBot(private val svc: FollowService) {
         return best
     }
 
+    /** Postun sahibi/şəkli/açıqlaması Ərəb-Fars, Kiril və ya Erməni yazısıdırmı. */
+    private fun feedBlocked(root: AccessibilityNodeInfo, heart: AccessibilityNodeInfo, media: String): Boolean {
+        if (Rules.hasBlockedScript(media)) return true
+        val hr = Rect(); heart.getBoundsInScreen(hr)
+        val r = Rect()
+        var headerGap = Int.MAX_VALUE
+        var header: String? = null
+        for (n in Screen.ordered(root)) {
+            val d = n.contentDescription?.toString() ?: continue
+            val t = n.text?.toString()
+            n.getBoundsInScreen(r)
+            if (d.contains(" posted ") && r.bottom <= hr.top) {
+                val gap = hr.top - r.bottom
+                if (gap < headerGap) { headerGap = gap; header = d }
+            }
+            if (n.className?.toString()?.endsWith("IgTextLayoutView") == true && r.top >= hr.bottom - 20 && r.top <= hr.bottom + 450) {
+                if (Rules.hasBlockedScript(t) || Rules.hasBlockedScript(d)) return true
+            }
+        }
+        return Rules.hasBlockedScript(header)
+    }
+
     private fun feedLoop(scrolls: Int, stall: Int) {
         if (!running()) return
         val root = svc.rootInActiveWindow
@@ -898,6 +954,7 @@ class StoryBot(private val svc: FollowService) {
             feedKeys.add(key); added++
             val dl = media.lowercase(Locale.ROOT)
             if (feedAdWords.any { dl.contains(it) }) { log("reklam post keçildi"); continue }
+            if (feedBlocked(root, n, media)) { log("qadağan olunmuş yazı, post keçildi: $key"); continue }
             if (!typeAllowed(typeOf(media))) { log("növ seçilməyib, keçildi: $key"); continue }
             if (Screen.norm(n.contentDescription) == "liked") { log("artıq bəyənilib: $key"); continue }
             val y = r.centerY()
@@ -991,6 +1048,10 @@ class StoryBot(private val svc: FollowService) {
                 later(5000) { likePostStep(tries + 1) }
             } else later(2000) { likePostStep(tries + 1) }
             return
+        }
+        if (blockedScreen(root, 0.40)) {
+            log("@$current: qadağan olunmuş yazı, keçilir")
+            finishLikeUser(StoryStore.SKIP, "Qadağan olunmuş yazı"); return
         }
         if (isPrivateScreen(root)) {
             finishLikeUser(StoryStore.SKIP, "Gizli hesab"); return
