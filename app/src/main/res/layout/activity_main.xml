@@ -1255,6 +1255,39 @@
                 <Button android:id="@+id/btnRSave" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Faylı saxla" android:textAllCaps="false" android:textColor="#FFFFFF" />
                 <Button android:id="@+id/btnRClear" android:layout_width="0dp" android:layout_height="50dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Sil" android:textAllCaps="false" android:textColor="#B79CFF" />
             </LinearLayout>
+
+            <!-- Qapalı profil sorğuları -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_hero"
+                android:orientation="vertical"
+                android:padding="12dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Qapalı profil sorğuları" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="FOLLOW bölməsində yalnız qapalı profillər + say (məs. 30) seçib başladın. Sorğu göndərilən hər qapalı profil buraya yazılır. Sonra qəbul etməyənlərin sorğusunu buradan geri çəkə bilərsiniz. Qəbul edənlərə toxunulmur." android:textColor="#D0D0DC" android:textSize="12sp" />
+                <TextView android:id="@+id/tvWdInfo" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="#B79CFF" android:textSize="14sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Neçə saatdan köhnə sorğular geri çəkilsin? (0 = hamısı)" android:textColor="#B79CFF" android:textSize="13sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
+                    <EditText android:id="@+id/etWdHours" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="#1E1E2A" android:hint="saat" android:inputType="number" android:maxLength="4" android:paddingLeft="10dp" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
+                </LinearLayout>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Hər geri çəkmədən sonra gözləmə: min / max (saniyə)" android:textColor="#B79CFF" android:textSize="13sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
+                    <EditText android:id="@+id/etWdMin" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="#1E1E2A" android:hint="min" android:inputType="number" android:maxLength="4" android:paddingLeft="10dp" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
+                    <EditText android:id="@+id/etWdMax" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="#1E1E2A" android:hint="max" android:inputType="number" android:maxLength="4" android:paddingLeft="10dp" android:textColor="#FFFFFF" android:textColorHint="#8A8A99" android:textSize="15sp" />
+                </LinearLayout>
+                <TextView android:id="@+id/tvWdStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Hazırdır" android:textColor="#E4DDF7" android:textSize="14sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+                    <Button android:id="@+id/btnWdStart" android:layout_width="0dp" android:layout_height="60dp" android:layout_margin="4dp" android:layout_weight="2" android:background="@drawable/bg_purple" android:text="Sorğuları geri çək" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" />
+                    <Button android:id="@+id/btnWdStop" android:layout_width="0dp" android:layout_height="60dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_white" android:text="STOP" android:textColor="#0B0B0F" android:textSize="16sp" android:textStyle="bold" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <Button android:id="@+id/btnWdClear" android:layout_width="0dp" android:layout_height="46dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Siyahını sil" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="13sp" />
+                    <Button android:id="@+id/btnWdDiag" android:layout_width="0dp" android:layout_height="46dp" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_card" android:text="Diaqnostika" android:textAllCaps="false" android:textColor="#B79CFF" android:textSize="13sp" />
+                </LinearLayout>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Siyahı (hər profilin qarşısında tək geri çək düyməsi)" android:textColor="#B79CFF" android:textSize="13sp" />
+                <LinearLayout android:id="@+id/llWdList" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- ======================= UNFOLLOW BÖLMƏSİ ======================= -->

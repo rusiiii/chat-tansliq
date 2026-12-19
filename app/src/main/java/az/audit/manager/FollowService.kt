@@ -48,14 +48,29 @@ class FollowService : AccessibilityService() {
         super.onServiceConnected()
         Store.init(this)
         StoryStore.init(this)
+        Requests.init(this)
         instance = this
     }
 
     /** Stori bölməsini başladır. Xəta olarsa mətni qaytarır, uğurludursa null. */
     val unfollowBot: UnfollowBot by lazy { UnfollowBot(this) }
     val dmBot: DmBot by lazy { DmBot(this) }
+    val withdrawBot: WithdrawBot by lazy { WithdrawBot(this) }
+    private var curPriv = ""
 
-    private fun secName() = when (Store.mode) { "story" -> "story"; "unfollow" -> "unfollow"; "dm" -> "dm"; else -> "follow" }
+    fun startWithdraw(names: List<String>): String? {
+        if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
+        queue = null
+        sessionDone = 0; batch = 0; failStreak = 0
+        StoryStore.likeMode = false
+        Recorder.stop()
+        keepAwake(true)
+        val r = withdrawBot.start(names)
+        if (r != null || Store.state != "running") keepAwake(false)
+        return r
+    }
+
+    private fun secName() = when (Store.mode) { "story" -> "story"; "unfollow" -> "unfollow"; "dm" -> "dm"; "withdraw" -> "withdraw"; else -> "follow" }
 
     fun startDm(): String? {
         if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
@@ -845,6 +860,7 @@ class FollowService : AccessibilityService() {
         if (skipReason != null) {
             record(p, Store.SKIP, skipReason); return
         }
+        curPriv = if (containsAny(root, privatePhrases)) p.name else ""
         if (Store.auto) {
             clickNode(btn)
             schedule(3000) { verify(p) }
@@ -879,6 +895,8 @@ class FollowService : AccessibilityService() {
         val st = when (status) { Store.OK -> "UĞURLU"; Store.FAIL -> "UĞURSUZ"; Store.SKIP -> "KEÇİLDİ"; else -> "?" }
         DiagLog.log("follow", "@${p.name} $st ${note}")
         Store.setStatus(p, status, note)
+        if (status == Store.OK && curPriv == p.name) Requests.add(p.name)
+        curPriv = ""
         Store.current = null
         if (status != Store.SKIP) sessionDone++
         if (status == Store.FAIL) failStreak++ else if (status == Store.OK) failStreak = 0

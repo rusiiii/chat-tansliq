@@ -93,6 +93,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         Store.init(this)
         StoryStore.init(this)
+        Requests.init(this)
         setContentView(R.layout.activity_main)
 
         banner = findViewById(R.id.banner)
@@ -122,6 +123,7 @@ class MainActivity : Activity() {
         bindRec()
         bindUnf()
         bindDm()
+        bindWd()
         bindShell()
         showTab("home")
     }
@@ -198,6 +200,91 @@ class MainActivity : Activity() {
         tabFollow.setBackgroundResource(if (t == "follow") R.drawable.bg_purple else R.drawable.bg_card)
         tabStory.setBackgroundResource(if (t == "story") R.drawable.bg_purple else R.drawable.bg_card)
         tabLike.setBackgroundResource(if (t == "like") R.drawable.bg_purple else R.drawable.bg_card)
+    }
+
+    // ================= QAPALI SORĞULAR =================
+    private var wdShownVersion = -1
+
+    private fun bindWd() {
+        findViewById<EditText>(R.id.etWdHours).setText(Requests.hours.toString())
+        findViewById<EditText>(R.id.etWdMin).setText(Requests.dMin.toString())
+        findViewById<EditText>(R.id.etWdMax).setText(Requests.dMax.toString())
+        findViewById<Button>(R.id.btnWdStart).setOnClickListener {
+            saveWdFields()
+            val names = Requests.pending(Requests.hours * 3_600_000L)
+            wdStart(names, "${names.size} qapalı profilin sorğusu geri çəkilsin?")
+        }
+        findViewById<Button>(R.id.btnWdStop).setOnClickListener { stopPressed() }
+        findViewById<Button>(R.id.btnWdClear).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setMessage("Qapalı profil siyahısı silinsin? (Instagram-dakı sorğulara toxunulmur)")
+                .setPositiveButton("Bəli") { _, _ -> Requests.clear() }
+                .setNegativeButton("Xeyr", null)
+                .show()
+        }
+        findViewById<Button>(R.id.btnWdDiag).setOnClickListener { saveWdFields(); exportDiag("sorgu", 9) }
+    }
+
+    private fun saveWdFields() {
+        Requests.hours = intOf(findViewById(R.id.etWdHours), 24).coerceAtLeast(0)
+        val mn = intOf(findViewById(R.id.etWdMin), 8).coerceAtLeast(3)
+        Requests.dMin = mn
+        Requests.dMax = maxOf(mn, intOf(findViewById(R.id.etWdMax), 20))
+    }
+
+    private fun wdStart(names: List<String>, question: String) {
+        if (!accessibilityOn()) {
+            toast("Əvvəlcə Giriş xidmətini aktiv edin")
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        val s = service()
+        if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
+        if (Store.state != "idle") { toast("Əvvəlcə işləyən bölməni dayandırın"); return }
+        if (names.isEmpty()) { toast("Geri çəkiləcək sorğu yoxdur (saat şərtini yoxlayın)"); return }
+        AlertDialog.Builder(this)
+            .setTitle("Sorğular geri çəkilsin?")
+            .setMessage(question)
+            .setNegativeButton("Ləğv et", null)
+            .setPositiveButton("Davam") { _, _ ->
+                val err = service()?.startWithdraw(names)
+                if (err != null) toast(err)
+            }
+            .show()
+    }
+
+    private fun refreshWdList() {
+        if (wdShownVersion == Requests.version) return
+        wdShownVersion = Requests.version
+        val box = findViewById<LinearLayout>(R.id.llWdList)
+        box.removeAllViews()
+        val now = System.currentTimeMillis()
+        val all = Requests.snapshot().sortedByDescending { it.ts }.take(80)
+        if (all.isEmpty()) {
+            box.addView(TextView(this).apply { text = "Hələ qapalı profilə sorğu göndərilməyib"; setTextColor(Color.parseColor("#8A8A99")); textSize = 13f })
+            return
+        }
+        for (r in all) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(0, 6, 0, 6) }
+            val hrs = (now - r.ts) / 3_600_000L
+            val st = when (r.state) { 'P' -> "gözləyir"; 'A' -> "qəbul edib"; else -> "geri çəkilib" }
+            val tv = TextView(this).apply {
+                text = "@${r.name}\n${if (hrs < 1) "bu saat" else "$hrs saat əvvəl"} · $st"
+                setTextColor(Color.WHITE); textSize = 13f
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            row.addView(tv)
+            if (r.state == 'P') {
+                val b = Button(this).apply {
+                    text = "Geri çək"; isAllCaps = false; textSize = 12f; setTextColor(Color.WHITE)
+                    setBackgroundResource(R.drawable.bg_purple)
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 90)
+                    setOnClickListener { saveWdFields(); wdStart(listOf(r.name), "@${r.name} üçün sorğu geri çəkilsin?") }
+                }
+                row.addView(b)
+            }
+            box.addView(row)
+        }
     }
 
     // ================= MESAJ SİL =================
@@ -573,6 +660,7 @@ class MainActivity : Activity() {
         saveLikeFields()
         saveUnfFields()
         saveDmFields()
+        saveWdFields()
     }
 
     private fun service(): FollowService? = FollowService.instance
@@ -621,6 +709,13 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.tvUStatus).text = if (Store.mode == "unfollow" || Store.state == "idle") st else "Başqa bölmə işləyir"
         findViewById<TextView>(R.id.tvUDone).text = "${StoryStore.ufDone}/${StoryStore.ufCount}\nÇıxarılan"
         findViewById<TextView>(R.id.tvUFail).text = "${StoryStore.ufFail}\nProblem"
+
+        // qapalı sorğular
+        findViewById<TextView>(R.id.tvWdInfo).text =
+            "Gözləyən: ${Requests.count('P')} · qəbul edən: ${Requests.count('A')} · geri çəkilən: ${Requests.count('W')} · bu gün göndərilən: ${Requests.todayAdded()}"
+        findViewById<TextView>(R.id.tvWdStatus).text =
+            if (Store.mode == "withdraw" || Store.state == "idle") "$st\nGeri çəkildi: ${Requests.wdDone}, qəbul edib: ${Requests.wdAccepted}, problem: ${Requests.wdFail}" else "Başqa bölmə işləyir"
+        refreshWdList()
 
         // əsas ekran və hesabat
         val acc = accessibilityOn()
@@ -750,6 +845,11 @@ class MainActivity : Activity() {
                         "keçilən=${Store.profiles.count { it.status == Store.SKIP }}, cins=${Store.gender}, " +
                         "açıq=${Store.allowOpen}, qapalı=${Store.allowPrivate}"
                     writeTo(uri, DiagLog.report("follow", Store.statusText, sum))
+                    toast("Diaqnostika faylı saxlanıldı")
+                }
+                9 -> {
+                    val sum = "geri çəkilən=${Requests.wdDone}, qəbul edən=${Requests.wdAccepted}, problem=${Requests.wdFail}, gözləyən=${Requests.count('P')}"
+                    writeTo(uri, DiagLog.report("withdraw", Store.statusText, sum))
                     toast("Diaqnostika faylı saxlanıldı")
                 }
                 8 -> {
