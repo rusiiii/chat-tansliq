@@ -16,6 +16,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ListView
 import android.widget.RadioGroup
 import android.widget.ScrollView
@@ -121,11 +122,70 @@ class MainActivity : Activity() {
         bindRec()
         bindUnf()
         bindDm()
-        showTab(StoryStore.tab)
+        bindShell()
+        showTab("home")
+    }
+
+    private val featureTitles = mapOf(
+        "follow" to "Follow", "story" to "Story izlə", "like" to "Like",
+        "rec" to "Qeyd", "unf" to "Unfollow", "dm" to "Mesaj sil",
+        "report" to "Hesabat", "settings" to "Ayarlar"
+    )
+
+    private fun applyShell(t: String) {
+        val home = t == "home"
+        findViewById<View>(R.id.secHome).visibility = if (home) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.secReport).visibility = if (t == "report") View.VISIBLE else View.GONE
+        findViewById<View>(R.id.secSettings).visibility = if (t == "settings") View.VISIBLE else View.GONE
+        findViewById<View>(R.id.headerHome).visibility = if (home) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.secBar).visibility = if (home) View.GONE else View.VISIBLE
+        findViewById<TextView>(R.id.tvBarTitle).text = featureTitles[t] ?: ""
+        val sel = when (t) { "report" -> "rep"; "settings" -> "set"; else -> "home" }
+        for ((k, ids) in listOf(
+            "home" to (R.id.navHomeIc to R.id.navHomeTx),
+            "rep" to (R.id.navRepIc to R.id.navRepTx),
+            "set" to (R.id.navSetIc to R.id.navSetTx)
+        )) {
+            val c = if (k == sel) 0xFFFF4F9A.toInt() else 0xFFB4AACF.toInt()
+            findViewById<ImageView>(ids.first).setColorFilter(c)
+            findViewById<TextView>(ids.second).setTextColor(c)
+        }
+    }
+
+    private fun bindShell() {
+        findViewById<View>(R.id.btnBack).setOnClickListener { showTab("home") }
+        findViewById<View>(R.id.tileFollow).setOnClickListener { showTab("follow") }
+        findViewById<View>(R.id.tileStory).setOnClickListener { showTab("story") }
+        findViewById<View>(R.id.tileLike).setOnClickListener { showTab("like") }
+        findViewById<View>(R.id.tileRec).setOnClickListener { showTab("rec") }
+        findViewById<View>(R.id.tileUnf).setOnClickListener { showTab("unf") }
+        findViewById<View>(R.id.tileDm).setOnClickListener { showTab("dm") }
+        findViewById<View>(R.id.tileSet).setOnClickListener { showTab("settings") }
+        findViewById<View>(R.id.navHome).setOnClickListener { showTab("home") }
+        findViewById<View>(R.id.navRep).setOnClickListener { showTab("report") }
+        findViewById<View>(R.id.navSet).setOnClickListener { showTab("settings") }
+        findViewById<View>(R.id.navAbout).setOnClickListener {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Auditoriya İdarəsi")
+                .setMessage("Instagram hesabınızı Giriş xidməti vasitəsilə idarə edən köməkçi: Follow, Story izlə, Like, Qeyd, Unfollow və Mesaj sil bölmələri.\n\nProqram parol saxlamır və heç bir məlumatı internetə göndərmir. Qeyd və diaqnostika faylları yalnız sizin telefonda yaranır.\n\nXəbərdarlıq: avtomatik əməliyyatlar Instagram qaydalarına zidd ola bilər və hesaba məhdudiyyət gətirə bilər. Az say və uzun gecikmə ilə istifadə edin.")
+                .setPositiveButton("Bağla", null)
+                .show()
+        }
+        findViewById<View>(R.id.btnSetAcc).setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        findViewById<View>(R.id.btnSetBat).setOnClickListener {
+            try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            catch (e: Exception) { toast("Bu telefonda açmaq mümkün olmadı: Ayarlar → Batareya bölməsinə baxın") }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (StoryStore.tab != "home") showTab("home") else super.onBackPressed()
     }
 
     private fun showTab(t: String) {
         StoryStore.tab = t
+        applyShell(t)
         secFollow.visibility = if (t == "follow") View.VISIBLE else View.GONE
         secStory.visibility = if (t == "story") View.VISIBLE else View.GONE
         secLike.visibility = if (t == "like") View.VISIBLE else View.GONE
@@ -561,6 +621,23 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.tvUStatus).text = if (Store.mode == "unfollow" || Store.state == "idle") st else "Başqa bölmə işləyir"
         findViewById<TextView>(R.id.tvUDone).text = "${StoryStore.ufDone}/${StoryStore.ufCount}\nÇıxarılan"
         findViewById<TextView>(R.id.tvUFail).text = "${StoryStore.ufFail}\nProblem"
+
+        // əsas ekran və hesabat
+        val acc = accessibilityOn()
+        findViewById<TextView>(R.id.tvHomeMsg).text =
+            if (acc) "Giriş xidməti aktivdir. Bölməni seçib başlaya bilərsiniz." else "Giriş xidməti söndürülüb. Parametrlər bölməsindən aktiv edin."
+        findViewById<TextView>(R.id.tvHomeFollow).text = "${Store.okCount}"
+        findViewById<TextView>(R.id.tvHomeLike).text = "${StoryStore.likedTotal + StoryStore.lkPostLiked + StoryStore.lkStoryLiked}"
+        findViewById<TextView>(R.id.tvHomeState).text = when (Store.state) { "running" -> "İşləyir"; "paused" -> "Fasilə"; else -> "Hazır" }
+        findViewById<TextView>(R.id.tvSetAcc).text =
+            "Giriş xidməti: ${if (acc) "aktiv ✔" else "söndürülüb ✖"}\nİndiki vəziyyət: ${Store.statusText}"
+        findViewById<TextView>(R.id.tvReport).text =
+            "FOLLOW\nUğurlu: ${Store.okCount}, uğursuz: ${Store.failCount}, bu gün: ${Store.dailyCount()}\n\n" +
+            "STORİ\nİstifadəçi: ${StoryStore.users}, baxılan: ${StoryStore.seenTotal}, bəyənmə: ${StoryStore.likedTotal}, şərh: ${StoryStore.commentedTotal}\n\n" +
+            "LIKE\nİstifadəçi: ${StoryStore.lkUsers}, post bəyənmə: ${StoryStore.lkPostLiked}, stori bəyənmə: ${StoryStore.lkStoryLiked}/${StoryStore.lkSeen}, problem: ${StoryStore.lkFails}\n\n" +
+            "UNFOLLOW\nÇıxarılan: ${StoryStore.ufDone}, problem: ${StoryStore.ufFail}\n\n" +
+            "MESAJ SİL\nSilinən: ${StoryStore.dmDone}, qorunan: ${StoryStore.dmSkip}, problem: ${StoryStore.dmFail}\n\n" +
+            "QEYD\nEkran: ${Recorder.screensNew}, toxunuş: ${Recorder.clicks}, ölçü: ${Recorder.sizeKb} KB"
 
         // mesaj sil
         findViewById<TextView>(R.id.tvDStatus).text = if (Store.mode == "dm" || Store.state == "idle") st else "Başqa bölmə işləyir"
