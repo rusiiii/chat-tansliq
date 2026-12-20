@@ -166,6 +166,42 @@ object Store {
     var lastLink: String
         get() = prefs?.getString("lastLink", "") ?: ""
         set(v) { prefs?.edit()?.putString("lastLink", v)?.apply() }
+    // Follow-dan sonra: həmin şəxsin storisinə bax / postunu bəyən
+    var fEngStory: Boolean
+        get() = prefs?.getBoolean("fEngStory", false) ?: false
+        set(v) { prefs?.edit()?.putBoolean("fEngStory", v)?.apply() }
+    var fEngPhoto: Boolean
+        get() = prefs?.getBoolean("fEngPhoto", false) ?: false
+        set(v) { prefs?.edit()?.putBoolean("fEngPhoto", v)?.apply() }
+    var fEngVideo: Boolean
+        get() = prefs?.getBoolean("fEngVideo", false) ?: false
+        set(v) { prefs?.edit()?.putBoolean("fEngVideo", v)?.apply() }
+    var fEngReel: Boolean
+        get() = prefs?.getBoolean("fEngReel", false) ?: false
+        set(v) { prefs?.edit()?.putBoolean("fEngReel", v)?.apply() }
+
+    // ---- Təbii gəzinti (bütün bölmələr üçün) ----
+    private fun gb(k: String, d: Boolean) = prefs?.getBoolean(k, d) ?: d
+    private fun sb(k: String, v: Boolean) { prefs?.edit()?.putBoolean(k, v)?.apply() }
+    var brOn: Boolean get() = gb("brOn", false); set(v) = sb("brOn", v)
+    var brEveryMin: Int get() = gi("brEveryMin", 8); set(v) = si("brEveryMin", v)
+    var brEveryMax: Int get() = gi("brEveryMax", 12); set(v) = si("brEveryMax", v)
+    var brDurMin: Int get() = gi("brDurMin", 30); set(v) = si("brDurMin", v)
+    var brDurMax: Int get() = gi("brDurMax", 90); set(v) = si("brDurMax", v)
+    var brFrameMin: Int get() = gi("brFrameMin", 3); set(v) = si("brFrameMin", v)
+    var brFrameMax: Int get() = gi("brFrameMax", 7); set(v) = si("brFrameMax", v)
+    var brStories: Boolean get() = gb("brStories", true); set(v) = sb("brStories", v)
+    var brStMin: Int get() = gi("brStMin", 2); set(v) = si("brStMin", v)
+    var brStMax: Int get() = gi("brStMax", 3); set(v) = si("brStMax", v)
+    var brFeed: Boolean get() = gb("brFeed", true); set(v) = sb("brFeed", v)
+    var brLike: Boolean get() = gb("brLike", true); set(v) = sb("brLike", v)
+    var brLkMin: Int get() = gi("brLkMin", 2); set(v) = si("brLkMin", v)
+    var brLkMax: Int get() = gi("brLkMax", 3); set(v) = si("brLkMax", v)
+    var brProb: Int get() = gi("brProb", 60); set(v) = si("brProb", v)
+    var brFollowers: Boolean get() = gb("brFollowers", true); set(v) = sb("brFollowers", v)
+    var brFolMin: Int get() = gi("brFolMin", 1); set(v) = si("brFolMin", v)
+    var brFolMax: Int get() = gi("brFolMax", 2); set(v) = si("brFolMax", v)
+
     var useSearch: Boolean
         get() = prefs?.getBoolean("useSearch", true) ?: true
         set(v) { prefs?.edit()?.putBoolean("useSearch", v)?.apply() }

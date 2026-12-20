@@ -212,7 +212,7 @@ class UnfollowBot(private val svc: FollowService) {
             StoryStore.version++
             log("unfollow oldu: $who (${StoryStore.ufDone})")
             if (StoryStore.ufDone == 1) dumpAs(root, "unf-after")
-            later(delayMs()) { loop(scrolls, 0) }
+            later(delayMs()) { svc.browseGate("unfollow", { openList(0) }) { loop(scrolls, 0) } }
             return
         }
         fail("Unfollow təsdiqlənmədi", who, root, "unf-fail", scrolls)

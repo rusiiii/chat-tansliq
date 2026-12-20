@@ -435,6 +435,33 @@
                     android:visibility="gone" />
             </LinearLayout>
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Follow etdikdən sonra (spamdan qorunmaq üçün)"
+                    android:textColor="#B79CFF"
+                    android:textSize="13sp" />
+
+                <CheckBox android:id="@+id/cbFEngStory" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="44dp" android:text="Hekayəsinə bax və bəyən" android:textColor="#FFFFFF" android:textSize="15sp" />
+                <CheckBox android:id="@+id/cbFEngPhoto" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="44dp" android:text="Şəkil postunu bəyən" android:textColor="#FFFFFF" android:textSize="15sp" />
+                <CheckBox android:id="@+id/cbFEngVideo" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="44dp" android:text="Video postunu bəyən" android:textColor="#FFFFFF" android:textSize="15sp" />
+                <CheckBox android:id="@+id/cbFEngReel" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="44dp" android:text="Reels-ini bəyən" android:textColor="#FFFFFF" android:textSize="15sp" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Qapalı profillərdə yalnız follow edilir. Stori baxış müddəti və bir şəxsin storisinə bəyənmə sayı LIKE tabındakı ayarlardan götürülür."
+                    android:textColor="#8A8A99"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/tvStatus"
                 android:layout_width="match_parent"

@@ -382,7 +382,7 @@ class SendBot(private val svc: FollowService) {
         if (svc.imeVisible()) svc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         val proceed: () -> Unit = {
             if (StoryStore.smCount > 0 && StoryStore.smDone >= StoryStore.smCount) later(1500) { finishUp() }
-            else later(delayMs()) { nextUser() }
+            else later(delayMs()) { svc.browseGate("send") { nextUser() } }
         }
         val photo = StoryStore.smPhoto; val video = StoryStore.smVideo; val reel = StoryStore.smReel
         val story = StoryStore.smStory

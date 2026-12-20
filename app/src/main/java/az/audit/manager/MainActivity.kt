@@ -8,7 +8,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
@@ -133,6 +135,7 @@ class MainActivity : Activity() {
         bindSend()
         bindWd()
         bindAccounts()
+        bindBrowse()
         bindShell()
         showTab("home")
     }
@@ -213,6 +216,80 @@ class MainActivity : Activity() {
 
     // ================= HESABLAR =================
     private var accShownVersion = -1
+
+    /** Ayarlar: "Təbii gəzinti" paneli (hər şey tənzimlənir). */
+    private fun bindBrowse() {
+        val host = findViewById<LinearLayout>(R.id.secSettings)
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        val card = LinearLayout(this)
+        card.orientation = LinearLayout.VERTICAL
+        card.setBackgroundResource(R.drawable.bg_hero)
+        card.setPadding(dp(12), dp(12), dp(12), dp(12))
+        host.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(14) })
+
+        fun text(t: String, size: Float, color: String, bold: Boolean = false, top: Int = 6): TextView {
+            val tv = TextView(this)
+            tv.text = t; tv.textSize = size; tv.setTextColor(Color.parseColor(color))
+            if (bold) tv.setTypeface(tv.typeface, android.graphics.Typeface.BOLD)
+            card.addView(tv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(top) })
+            return tv
+        }
+        fun check(label: String, get: () -> Boolean, set: (Boolean) -> Unit): CheckBox {
+            val c = CheckBox(this)
+            c.text = label; c.setTextColor(Color.WHITE); c.textSize = 15f; c.minHeight = dp(44)
+            c.isChecked = get()
+            c.setOnCheckedChangeListener { _, on -> set(on) }
+            card.addView(c, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            return c
+        }
+        fun box(value: Int, hint: String, set: (Int) -> Unit): EditText {
+            val e = EditText(this)
+            e.setText(value.toString()); e.hint = hint
+            e.inputType = InputType.TYPE_CLASS_NUMBER
+            e.setBackgroundColor(Color.parseColor("#1E1E2A"))
+            e.setTextColor(Color.WHITE); e.setHintTextColor(Color.parseColor("#8A8A99")); e.textSize = 15f
+            e.setPadding(dp(10), 0, dp(10), 0); e.isSingleLine = true
+            e.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) { s?.toString()?.trim()?.toIntOrNull()?.let(set) }
+            })
+            return e
+        }
+        fun pair(label: String, a: Int, b: Int, setA: (Int) -> Unit, setB: (Int) -> Unit) {
+            text(label, 13f, "#D0D0DC", top = 10)
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            val ea = box(a, "min", setA); val eb = box(b, "max", setB)
+            row.addView(ea, LinearLayout.LayoutParams(0, dp(46), 1f).also { it.marginEnd = dp(6) })
+            row.addView(eb, LinearLayout.LayoutParams(0, dp(46), 1f))
+            card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(4) })
+        }
+        fun single(label: String, v: Int, set: (Int) -> Unit) {
+            text(label, 13f, "#D0D0DC", top = 10)
+            card.addView(box(v, "", set), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).also { it.topMargin = dp(4) })
+        }
+
+        text("Təbii gəzinti", 17f, "#FFFFFF", bold = true, top = 0)
+        text("Qutu işarələnəndə Follow, Unfollow, Mesaj, Like və Stori işləri hər bir neçə əməliyyatdan sonra dayanır, proqram ana səhifəyə keçib insan kimi gəzir və sonra işə qayıdır. Söndürsəniz, iş əvvəlki kimi fasiləsiz gedir. Bütün rəqəmləri özünüz təyin edin (min və max arasında təsadüfi seçilir).", 12f, "#D0D0DC")
+        check("Təbii gəzintini aktiv et", { Store.brOn }, { Store.brOn = it })
+
+        pair("Hər neçə əməliyyatdan sonra gəzinti olsun? (min / max)", Store.brEveryMin, Store.brEveryMax, { Store.brEveryMin = it.coerceAtLeast(1) }, { Store.brEveryMax = it.coerceAtLeast(1) })
+        pair("Gəzintinin ümumi müddəti, saniyə (min / max)", Store.brDurMin, Store.brDurMax, { Store.brDurMin = it }, { Store.brDurMax = it })
+        pair("Bir storiyə baxış müddəti, saniyə (min / max)", Store.brFrameMin, Store.brFrameMax, { Store.brFrameMin = it }, { Store.brFrameMax = it })
+
+        text("Gəzinti zamanı nə edilsin?", 14f, "#B79CFF", bold = true, top = 14)
+        check("Ana səhifədən storilərə bax", { Store.brStories }, { Store.brStories = it })
+        pair("Neçə stori izlənsin? (min / max)", Store.brStMin, Store.brStMax, { Store.brStMin = it }, { Store.brStMax = it })
+        check("Lenti sürüşdür (post, video, reels)", { Store.brFeed }, { Store.brFeed = it })
+        check("Storiləri və postları bəyən", { Store.brLike }, { Store.brLike = it })
+        pair("Lentdə neçə post/video bəyənilsin? (min / max)", Store.brLkMin, Store.brLkMax, { Store.brLkMin = it }, { Store.brLkMax = it })
+        single("Bəyənmə ehtimalı, faiz (0–100)", Store.brProb, { Store.brProb = it.coerceIn(0, 100) })
+        check("Məni izləyənlərin storilərinə bax və bəyən", { Store.brFollowers }, { Store.brFollowers = it })
+        pair("Neçə izləyicinin storisinə baxılsın? (min / max)", Store.brFolMin, Store.brFolMax, { Store.brFolMin = it }, { Store.brFolMax = it })
+        text("İzləyicilərin storiləri yalnız Follow, Unfollow və Mesaj işləri zamanı olur (Like və Stori işində söndürülür). Ərəb, fars, rus və erməni yazılı hesablara toxunulmur.", 11f, "#8A8A99")
+    }
 
     private fun bindAccounts() {
         findViewById<Button>(R.id.btnAccAdd).setOnClickListener {
@@ -692,6 +769,16 @@ class MainActivity : Activity() {
         }
         cbPriv.setOnCheckedChangeListener { b, on ->
             if (!on && !cbOpen.isChecked) { b.isChecked = true; toast("Ən azı biri seçilməlidir") } else Store.allowPrivate = on
+        }
+        for ((id, get, set) in listOf(
+            Triple(R.id.cbFEngStory, { Store.fEngStory }, { v: Boolean -> Store.fEngStory = v }),
+            Triple(R.id.cbFEngPhoto, { Store.fEngPhoto }, { v: Boolean -> Store.fEngPhoto = v }),
+            Triple(R.id.cbFEngVideo, { Store.fEngVideo }, { v: Boolean -> Store.fEngVideo = v }),
+            Triple(R.id.cbFEngReel, { Store.fEngReel }, { v: Boolean -> Store.fEngReel = v })
+        )) {
+            val c = findViewById<CheckBox>(id)
+            c.isChecked = get()
+            c.setOnCheckedChangeListener { _, on -> set(on) }
         }
         findViewById<Button>(R.id.btnSettings).setOnClickListener { showSettings() }
         findViewById<Button>(R.id.btnExport).setOnClickListener { exportFile() }

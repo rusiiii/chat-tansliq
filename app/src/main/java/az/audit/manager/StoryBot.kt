@@ -185,6 +185,7 @@ class StoryBot(private val svc: FollowService) {
         expansions = 0; likedKeys.clear(); StoryStore.commentLikesTried = 0; StoryStore.commentLikesOk = 0; expandIgnore.clear(); lastExpandKey = ""; expandRepeat = 0
         lastPhrase = ""
         followCb = null
+        engageCb = null
         StoryStore.actionFails = 0
         skipName = compName
 
@@ -292,7 +293,7 @@ class StoryBot(private val svc: FollowService) {
         svc.finish("Stori açılmadı. Diaqnostika düyməsinə basıb faylı göndərin.")
     }
 
-    private fun homeTab(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+    internal fun homeTab(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
         Screen.ordered(root).firstOrNull {
             val d = Screen.norm(it.contentDescription)
             d == "home" || d == "ana səhifə" || d == "главная"
@@ -304,7 +305,7 @@ class StoryBot(private val svc: FollowService) {
      * Ana səhifə stori sırası: 1-ci halqa sizin öz storinizdir (indeks 0), ondan sonrakılar izlədiklərinizdir.
      * Birinci baxılmamış (unseen) başqa halqa seçilir.
      */
-    private fun trayRing(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+    internal fun trayRing(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         val h = svc.resources.displayMetrics.heightPixels
         val r = Rect()
         class C(val n: AccessibilityNodeInfo, val idx: Int, val left: Int, val unseen: Boolean)
@@ -385,7 +386,7 @@ class StoryBot(private val svc: FollowService) {
         later(1500) { openFollowers(2) }
     }
 
-    private fun followersNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+    internal fun followersNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         for (n in Screen.ordered(root)) {
             val t = Screen.norm(n.text)
             val d = Screen.norm(n.contentDescription)
@@ -867,7 +868,7 @@ class StoryBot(private val svc: FollowService) {
     private val feedKeys = HashSet<String>()
     private var feedLiked = 0
     private val mediaRe = Regex("(photo|video|reel|carousel|post)")
-    private val feedAdWords = listOf("sponsored", "sponsorlu", "реклама", "reklam")
+    internal val feedAdWords = listOf("sponsored", "sponsorlu", "реклама", "reklam")
 
     private fun feedStep(tries: Int) {
         if (!running()) return
@@ -891,7 +892,7 @@ class StoryBot(private val svc: FollowService) {
         feedLoop(0, 0)
     }
 
-    private fun feedMedia(root: AccessibilityNodeInfo, heart: AccessibilityNodeInfo): String? {
+    internal fun feedMedia(root: AccessibilityNodeInfo, heart: AccessibilityNodeInfo): String? {
         val hr = Rect(); heart.getBoundsInScreen(hr)
         val r = Rect()
         var best: String? = null
@@ -910,7 +911,7 @@ class StoryBot(private val svc: FollowService) {
     }
 
     /** Postun sahibi/şəkli/açıqlaması Ərəb-Fars, Kiril və ya Erməni yazısıdırmı. */
-    private fun feedBlocked(root: AccessibilityNodeInfo, heart: AccessibilityNodeInfo, media: String): Boolean {
+    internal fun feedBlocked(root: AccessibilityNodeInfo, heart: AccessibilityNodeInfo, media: String): Boolean {
         if (Rules.hasBlockedScript(media)) return true
         val hr = Rect(); heart.getBoundsInScreen(hr)
         val r = Rect()
@@ -1150,11 +1151,17 @@ class StoryBot(private val svc: FollowService) {
 
     // ---------- MESAJ tabı: mesaj göndərilən şəxsin storisinə baxıb / postunu bəyənmək ----------
     private var engageCb: (() -> Unit)? = null
+    private var engPrevMode = "send"
 
     /** Tək istifadəçi üçün stori baxışı + post bəyənməsi (LIKE tabının mexanizmi, seçimlər müvəqqəti). */
-    fun engageUser(name: String, stories: Boolean, photo: Boolean, video: Boolean, reel: Boolean, cb: () -> Unit) {
+    fun engageUser(
+        name: String, stories: Boolean, photo: Boolean, video: Boolean, reel: Boolean,
+        likeStory: Boolean = true, watch: Int = 0, cb: () -> Unit
+    ) {
         engageCb = cb
+        engPrevMode = Store.mode
         StoryStore.engStories = stories; StoryStore.engPhoto = photo; StoryStore.engVideo = video; StoryStore.engReel = reel
+        StoryStore.engLikeStory = likeStory; StoryStore.engWatch = watch
         StoryStore.eng = true
         StoryStore.likeMode = true
         queue = arrayListOf(name)
@@ -1176,7 +1183,8 @@ class StoryBot(private val svc: FollowService) {
         engageCb = null
         StoryStore.eng = false
         StoryStore.likeMode = false
-        Store.mode = "send"
+        StoryStore.engLikeStory = true; StoryStore.engWatch = 0
+        Store.mode = engPrevMode
         cb()
     }
 
@@ -1188,7 +1196,7 @@ class StoryBot(private val svc: FollowService) {
         val d = (lo..hi).random()
         Store.statusText = "Növbəti istifadəçi: $d san"
         Store.version++
-        later(d * 1000L) { nextUser() }
+        later(d * 1000L) { svc.browseGate("story") { nextUser() } }
     }
 
     private fun act() {
@@ -1309,7 +1317,7 @@ class StoryBot(private val svc: FollowService) {
     }
 
     // ---------- bəyənmə ----------
-    private fun findHeart(root: AccessibilityNodeInfo): Pair<AccessibilityNodeInfo?, Boolean> {
+    internal fun findHeart(root: AccessibilityNodeInfo): Pair<AccessibilityNodeInfo?, Boolean> {
         val h = svc.resources.displayMetrics.heightPixels
         val r = Rect()
         var heart: AccessibilityNodeInfo? = null
@@ -1638,7 +1646,7 @@ class StoryBot(private val svc: FollowService) {
             s.startsWith("отправить сообщение")
 
     // ---------- ekran təhlili ----------
-    private fun inViewer(root: AccessibilityNodeInfo): Boolean {
+    internal fun inViewer(root: AccessibilityNodeInfo): Boolean {
         val h = svc.resources.displayMetrics.heightPixels
         val r = Rect()
         var nav = 0
@@ -1661,7 +1669,7 @@ class StoryBot(private val svc: FollowService) {
         return viewer && nav < 2
     }
 
-    private fun hasViewStoryBtn(root: AccessibilityNodeInfo): Boolean =
+    internal fun hasViewStoryBtn(root: AccessibilityNodeInfo): Boolean =
         Screen.ordered(root).any {
             val t = Screen.norm(it.text); val d = Screen.norm(it.contentDescription)
             t == "view story" || d == "view story" || t == "storiyə bax" || t == "посмотреть историю"

@@ -69,6 +69,16 @@ class FollowService : AccessibilityService() {
     val withdrawBot: WithdrawBot by lazy { WithdrawBot(this) }
     val accountBot: AccountBot by lazy { AccountBot(this) }
     val sendBot: SendBot by lazy { SendBot(this) }
+    val browseBot: BrowseBot by lazy { BrowseBot(this) }
+
+    /**
+     * "Təbii gəzinti": hər N əməliyyatdan sonra işi saxlayıb ana səhifədə insan kimi gəzir, sonra [resume] (yoxdursa [normal]) çağırılır.
+     * Seçim söndürülübsə dərhal [normal] işləyir.
+     */
+    internal fun browseGate(origin: String, resume: (() -> Unit)? = null, normal: () -> Unit) {
+        if (!Store.brOn || Store.state != "running" || !browseBot.due()) { normal(); return }
+        browseBot.run(origin, resume ?: normal)
+    }
 
     /** Post siyahısı toplandıqdan sonra follow əvəzinə mesaj göndərməyə keçmək üçün. */
     @Volatile internal var sendCb: ((List<String>) -> Unit)? = null
@@ -146,7 +156,7 @@ class FollowService : AccessibilityService() {
         return r
     }
 
-    private fun secName() = if (StoryStore.smActive) "send" else when (Store.mode) { "story" -> "story"; "unfollow" -> "unfollow"; "dm" -> "dm"; "withdraw" -> "withdraw"; "account" -> "account"; else -> "follow" }
+    internal fun secName() = if (StoryStore.smActive) "send" else when (Store.mode) { "story" -> "story"; "unfollow" -> "unfollow"; "dm" -> "dm"; "withdraw" -> "withdraw"; "account" -> "account"; else -> "follow" }
 
     fun startDm(): String? {
         if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
@@ -283,6 +293,7 @@ class FollowService : AccessibilityService() {
     }
 
     fun stopAll() {
+        browseBot.reset()
         chainStarter = null; chainLinks = emptyList()
         StoryStore.likeMode = false
         sendCb = null; StoryStore.smActive = false; StoryStore.eng = false
@@ -330,6 +341,7 @@ class FollowService : AccessibilityService() {
     }
 
     internal fun finish(msg: String) {
+        browseBot.reset()
         StoryStore.likeMode = false
         DiagLog.log(secName(), "DAYANDI: $msg")
         sendCb = null; StoryStore.smActive = false; StoryStore.eng = false
@@ -1070,6 +1082,7 @@ class FollowService : AccessibilityService() {
     }
 
     private fun record(p: Profile, status: Int, note: String) {
+        val wasPrivate = curPriv == p.name
         val st = when (status) { Store.OK -> "UĞURLU"; Store.FAIL -> "UĞURSUZ"; Store.SKIP -> "KEÇİLDİ"; else -> "?" }
         DiagLog.log("follow", "@${p.name} $st ${note}")
         Store.setStatus(p, status, note)
@@ -1095,7 +1108,15 @@ class FollowService : AccessibilityService() {
             Store.statusText = "Növbəti profil gözlənilir"
         }
         Store.version++
-        schedule(delayMs) { next() }
+        val goNext = { schedule(delayMs) { if (status == Store.SKIP) next() else browseGate("follow") { next() } } }
+        val eS = Store.fEngStory; val eP = Store.fEngPhoto; val eV = Store.fEngVideo; val eR = Store.fEngReel
+        if (status == Store.OK && !wasPrivate && (eS || eP || eV || eR)) {
+            Store.statusText = "@${p.name}: stori / post"
+            Store.version++
+            schedule(2500) {
+                if (Store.state == "running") storyBot.engageUser(p.name, eS, eP, eV, eR) { schedule(1500) { goNext() } }
+            }
+        } else goNext()
     }
 
     internal fun safetyStop() {

@@ -199,7 +199,7 @@ object StoryStore {
     @Volatile var commentLikesOk = 0
 
     var doLike: Boolean
-        get() = if (likeMode) lkStories else gb("doLike", true)
+        get() = if (likeMode) (if (eng) engStories && engLikeStory else lkStories) else gb("doLike", true)
         set(v) = sb("doLike", v)
     var likesPer: Int
         get() = if (likeMode) lkStoryLikes else gi("likesPer", 2)
@@ -217,7 +217,7 @@ object StoryStore {
         get() = if (likeMode) lkMax else gi("maxUsers", 20)
         set(v) = si("maxUsers", v)
     var watchSec: Int
-        get() = if (likeMode) lkWatch else gi("watchSec", 4)
+        get() = if (likeMode) (if (eng && engWatch > 0) engWatch else lkWatch) else gi("watchSec", 4)
         set(v) = si("watchSec", v)
     var maxCommentsRun: Int
         get() = gi("maxCommentsRun", 15)
@@ -308,6 +308,8 @@ object StoryStore {
     @Volatile var engPhoto = false
     @Volatile var engVideo = false
     @Volatile var engReel = false
+    @Volatile var engLikeStory = true
+    @Volatile var engWatch = 0
     var lkStories: Boolean
         get() = if (eng) engStories else gb("lkStories", true); set(v) = sb("lkStories", v)
     var lkStoryLikes: Int
