@@ -84,6 +84,7 @@ class FollowService : AccessibilityService() {
         keepAwake(true)
         StoryStore.smDone = 0; StoryStore.smFail = 0; StoryStore.smSkip = 0
         StoryStore.smActive = true
+        sheetTries = 0
         Store.mode = "follow"          // toplama mərhələsi (siyahı oxuma) bu rejimdə işləyir
         Store.state = "running"
         Store.statusText = "Post açılır (mesaj üçün)"
@@ -284,7 +285,7 @@ class FollowService : AccessibilityService() {
     fun stopAll() {
         chainStarter = null; chainLinks = emptyList()
         StoryStore.likeMode = false
-        sendCb = null; StoryStore.smActive = false
+        sendCb = null; StoryStore.smActive = false; StoryStore.eng = false
         h.removeCallbacksAndMessages(null)
         lastTask = null
         keepAwake(false)
@@ -331,7 +332,7 @@ class FollowService : AccessibilityService() {
     internal fun finish(msg: String) {
         StoryStore.likeMode = false
         DiagLog.log(secName(), "DAYANDI: $msg")
-        sendCb = null; StoryStore.smActive = false
+        sendCb = null; StoryStore.smActive = false; StoryStore.eng = false
         h.removeCallbacksAndMessages(null)
         lastTask = null
         keepAwake(false)
@@ -375,7 +376,40 @@ class FollowService : AccessibilityService() {
     }
 
     /** Postu açıb bəyənənlər siyahısını açmağa çalışır, açılanda [then] çağırılır. */
+    internal var sheetTries = 0
+
+    /**
+     * Alt pəncərə (şərhlər / bəyənənlər) yarım açıqdırsa, tutacağından yuxarı dartıb tam açır.
+     * true qaytarırsa dartma edilib: çağıran ~1.6 san sonra siyahını yenidən oxumalıdır.
+     */
+    internal fun expandSheet(root: AccessibilityNodeInfo): Boolean {
+        if (sheetTries >= 2) return false
+        val dm = resources.displayMetrics
+        val hh = dm.heightPixels; val ww = dm.widthPixels
+        val r = android.graphics.Rect()
+        var top = Int.MAX_VALUE
+        for (n in Screen.ordered(root)) {
+            if (!n.isScrollable) continue
+            n.getBoundsInScreen(r)
+            if (r.width() < ww * 0.8 || r.height() < hh * 0.12) continue
+            if (r.top < top) top = r.top
+        }
+        if (top == Int.MAX_VALUE || top <= hh * 0.25) return false
+        sheetTries++
+        val y1 = (top - hh * 0.02f).coerceAtLeast(hh * 0.08f)
+        val path = android.graphics.Path()
+        path.moveTo(ww / 2f, y1)
+        path.lineTo(ww / 2f, hh * 0.02f)
+        val g = android.accessibilityservice.GestureDescription.Builder()
+            .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 500))
+            .build()
+        dispatchGesture(g, null, null)
+        DiagLog.log(secName(), "siyahı yarımçıqdır (üst=$top), tam açılır (cəhd $sheetTries)")
+        return true
+    }
+
     internal fun beginLikersList(path: String, then: () -> Unit): Boolean {
+        sheetTries = 0
         openTries = 0
         likersPath = path
         afterListOpen = then
@@ -547,6 +581,7 @@ class FollowService : AccessibilityService() {
         val root = rootInActiveWindow ?: run { afterLikers(); return }
         if (containsAny(root, BLOCK)) { safetyStop(); return }
 
+        if (scrolls == 0 && expandSheet(root)) { schedule(1600) { collect(0, 0) }; return }
         val rows = likerRows(root)
         val btns = countNodes(root, FOLLOW + FOLLOWING)
         if (scrolls == 0) dumpTree(root)

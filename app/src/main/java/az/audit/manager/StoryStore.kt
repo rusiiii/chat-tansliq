@@ -251,6 +251,16 @@ object StoryStore {
         get() = gs("smSrc", "both"); set(v) = ss("smSrc", v)
     fun smTextAt(i: Int): String = gs("smText$i", if (i == 1) gs("smText", "") else "")
     fun setSmTextAt(i: Int, v: String) = ss("smText$i", v)
+    var smName: Boolean
+        get() = gb("smName", false); set(v) = sb("smName", v)
+    var smStory: Boolean
+        get() = gb("smStory", false); set(v) = sb("smStory", v)
+    var smPhoto: Boolean
+        get() = gb("smPhoto", false); set(v) = sb("smPhoto", v)
+    var smVideo: Boolean
+        get() = gb("smVideo", false); set(v) = sb("smVideo", v)
+    var smReel: Boolean
+        get() = gb("smReel", false); set(v) = sb("smReel", v)
     var smOpen: Boolean
         get() = gb("smOpen", true); set(v) = sb("smOpen", v)
     var smPrivate: Boolean
@@ -292,18 +302,24 @@ object StoryStore {
     /** "likers" | "comments" | "both" */
     var lkSrc: String
         get() = gs("lkSrc", "likers"); set(v) = ss("lkSrc", v)
+    // Mesaj göndərmədən sonra tək istifadəçi üçün müvəqqəti seçimlər (LIKE tabının ayarlarına toxunmur)
+    @Volatile var eng = false
+    @Volatile var engStories = false
+    @Volatile var engPhoto = false
+    @Volatile var engVideo = false
+    @Volatile var engReel = false
     var lkStories: Boolean
-        get() = gb("lkStories", true); set(v) = sb("lkStories", v)
+        get() = if (eng) engStories else gb("lkStories", true); set(v) = sb("lkStories", v)
     var lkStoryLikes: Int
         get() = gi("lkStoryLikes", 2); set(v) = si("lkStoryLikes", v)
     var lkPosts: Boolean
-        get() = gb("lkPosts", true); set(v) = sb("lkPosts", v)
+        get() = if (eng) (engPhoto || engVideo || engReel) else gb("lkPosts", true); set(v) = sb("lkPosts", v)
     var lkPhoto: Boolean
-        get() = gb("lkPhoto", true); set(v) = sb("lkPhoto", v)
+        get() = if (eng) engPhoto else gb("lkPhoto", true); set(v) = sb("lkPhoto", v)
     var lkVideo: Boolean
-        get() = gb("lkVideo", true); set(v) = sb("lkVideo", v)
+        get() = if (eng) engVideo else gb("lkVideo", true); set(v) = sb("lkVideo", v)
     var lkReel: Boolean
-        get() = gb("lkReel", true); set(v) = sb("lkReel", v)
+        get() = if (eng) engReel else gb("lkReel", true); set(v) = sb("lkReel", v)
     var lkMax: Int
         get() = gi("lkMax", 20); set(v) = si("lkMax", v)
     var lkWatch: Int

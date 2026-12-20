@@ -431,6 +431,7 @@ class StoryBot(private val svc: FollowService) {
 
     private fun openComments(tries: Int) {
         if (!running()) return
+        if (tries == 0) svc.sheetTries = 0
         val root = svc.rootInActiveWindow
         if (root != null && svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
         if (root != null) {
@@ -510,6 +511,7 @@ class StoryBot(private val svc: FollowService) {
         val root = svc.rootInActiveWindow
         if (root == null) { later(2000) { collectComments(scrolls, noNew) }; return }
         if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
+        if (scrolls == 0 && svc.expandSheet(root)) { later(1600) { collectComments(0, noNew) }; return }
         val hh = svc.resources.displayMetrics.heightPixels
         val u = Screen.commentUsers(root, hh)
         if (scrolls == 0 || scrolls == 3) dumpAs(root, "comments-$scrolls")
@@ -634,6 +636,7 @@ class StoryBot(private val svc: FollowService) {
         val root = svc.rootInActiveWindow
         if (root == null) { later(2000) { collectStories(scrolls, noNew) }; return }
         if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
+        if (scrolls == 0 && svc.expandSheet(root)) { later(1600) { collectStories(0, noNew) }; return }
         // "Suggested for you" başlığından aşağısı izləyici deyil, təklif siyahısıdır: ora sayılmır
         val sugg = findByText(root, suggestedWords)
         val more = findByText(root, seeMoreWords)
@@ -1145,8 +1148,41 @@ class StoryBot(private val svc: FollowService) {
         finishLikeUser(StoryStore.FAIL, "$postNote; post like təsdiqlənmədi")
     }
 
+    // ---------- MESAJ tabı: mesaj göndərilən şəxsin storisinə baxıb / postunu bəyənmək ----------
+    private var engageCb: (() -> Unit)? = null
+
+    /** Tək istifadəçi üçün stori baxışı + post bəyənməsi (LIKE tabının mexanizmi, seçimlər müvəqqəti). */
+    fun engageUser(name: String, stories: Boolean, photo: Boolean, video: Boolean, reel: Boolean, cb: () -> Unit) {
+        engageCb = cb
+        StoryStore.engStories = stories; StoryStore.engPhoto = photo; StoryStore.engVideo = video; StoryStore.engReel = reel
+        StoryStore.eng = true
+        StoryStore.likeMode = true
+        queue = arrayListOf(name)
+        inQueue.clear(); inQueue.add(name); seenAll.clear()
+        qIndex = 0; current = null; single = true
+        likeBoth = false; likeCommentsPhase = false; likePostPath = ""; postNote = ""
+        likedUser = 0; commentedUser = 0; framesUser = 0
+        framesRun = 0; started = 0; usersDone = 0; commentsRun = 0
+        mismatch = 0; emptyFrames = 0; likeFails = 0; likeOff = false; ringTaps = 0; confirmTries = 0
+        lastPhrase = ""; followCb = null; skipName = null
+        StoryStore.actionFails = 0
+        Store.mode = "story"
+        log("mesaj sonrası: @$name üçün stori=$stories foto=$photo video=$video reels=$reel")
+        later(800) { nextUser() }
+    }
+
+    private fun endEngage() {
+        val cb = engageCb ?: return
+        engageCb = null
+        StoryStore.eng = false
+        StoryStore.likeMode = false
+        Store.mode = "send"
+        cb()
+    }
+
     private fun afterUser() {
         if (!running()) return
+        if (engageCb != null) { endEngage(); return }
         val lo = StoryStore.minDelay.coerceAtLeast(2)
         val hi = maxOf(lo, StoryStore.maxDelay)
         val d = (lo..hi).random()

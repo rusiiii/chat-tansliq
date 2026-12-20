@@ -291,7 +291,8 @@ class SendBot(private val svc: FollowService) {
         }
         val msgs = StoryStore.smMessages()
         val rot = StoryStore.smRot
-        val text = msgs[Math.floorMod(rot, msgs.size)]
+        val base = msgs[Math.floorMod(rot, msgs.size)]
+        val text = if (StoryStore.smName) "$name $base" else base
         et.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val args = Bundle()
         args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
@@ -379,8 +380,20 @@ class SendBot(private val svc: FollowService) {
         log("mesaj göndərildi: @$name (${StoryStore.smDone})")
         if (StoryStore.smDone == 1) safeDump(roots, "send-sonra")
         if (svc.imeVisible()) svc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-        if (StoryStore.smCount > 0 && StoryStore.smDone >= StoryStore.smCount) { later(2500) { finishUp() }; return }
-        later(delayMs()) { nextUser() }
+        val proceed: () -> Unit = {
+            if (StoryStore.smCount > 0 && StoryStore.smDone >= StoryStore.smCount) later(1500) { finishUp() }
+            else later(delayMs()) { nextUser() }
+        }
+        val photo = StoryStore.smPhoto; val video = StoryStore.smVideo; val reel = StoryStore.smReel
+        val story = StoryStore.smStory
+        if (story || photo || video || reel) {
+            later(2000) {
+                if (running()) {
+                    status("@$name: hekayə / post bəyənmə")
+                    svc.storyBot.engageUser(name, story, photo, video, reel) { later(1500) { proceed() } }
+                }
+            }
+        } else proceed()
     }
 
     fun resume() { val r = resumer; svc.schedule(600) { r() } }

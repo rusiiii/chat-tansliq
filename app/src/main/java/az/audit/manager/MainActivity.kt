@@ -381,6 +381,11 @@ class MainActivity : Activity() {
         for (i in 1..5) findViewById<EditText>(smTextIds[i - 1]).setText(StoryStore.smTextAt(i))
         findViewById<RadioButton>(when (StoryStore.smGender) { "female" -> R.id.rbSmGFemale; "male" -> R.id.rbSmGMale; else -> R.id.rbSmGAll }).isChecked = true
         findViewById<CheckBox>(R.id.cbSmOpen).isChecked = StoryStore.smOpen
+        findViewById<CheckBox>(R.id.cbSmName).isChecked = StoryStore.smName
+        findViewById<CheckBox>(R.id.cbSmStory).isChecked = StoryStore.smStory
+        findViewById<CheckBox>(R.id.cbSmPhoto).isChecked = StoryStore.smPhoto
+        findViewById<CheckBox>(R.id.cbSmVideo).isChecked = StoryStore.smVideo
+        findViewById<CheckBox>(R.id.cbSmReel).isChecked = StoryStore.smReel
         findViewById<CheckBox>(R.id.cbSmPrivate).isChecked = StoryStore.smPrivate
         findViewById<EditText>(R.id.etSmCount).setText(StoryStore.smCount.toString())
         findViewById<EditText>(R.id.etSmMin).setText(StoryStore.smMin.toString())
@@ -416,6 +421,11 @@ class MainActivity : Activity() {
             R.id.rbSmGFemale -> "female"; R.id.rbSmGMale -> "male"; else -> "all"
         }
         StoryStore.smOpen = findViewById<CheckBox>(R.id.cbSmOpen).isChecked
+        StoryStore.smName = findViewById<CheckBox>(R.id.cbSmName).isChecked
+        StoryStore.smStory = findViewById<CheckBox>(R.id.cbSmStory).isChecked
+        StoryStore.smPhoto = findViewById<CheckBox>(R.id.cbSmPhoto).isChecked
+        StoryStore.smVideo = findViewById<CheckBox>(R.id.cbSmVideo).isChecked
+        StoryStore.smReel = findViewById<CheckBox>(R.id.cbSmReel).isChecked
         StoryStore.smPrivate = findViewById<CheckBox>(R.id.cbSmPrivate).isChecked
         StoryStore.smCount = intOf(findViewById(R.id.etSmCount), 30).coerceAtLeast(1)
         val mn = intOf(findViewById(R.id.etSmMin), 25).coerceAtLeast(10)
