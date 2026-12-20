@@ -282,6 +282,7 @@ class FollowService : AccessibilityService() {
     }
 
     fun stopAll() {
+        chainStarter = null; chainLinks = emptyList()
         StoryStore.likeMode = false
         sendCb = null; StoryStore.smActive = false
         h.removeCallbacksAndMessages(null)
@@ -293,6 +294,38 @@ class FollowService : AccessibilityService() {
         Store.nextAt = 0
         Store.current = null
         Store.version++
+    }
+
+    // ---------- bir neçə link: növbə ilə ----------
+    private var chainLinks: List<String> = emptyList()
+    private var chainIdx = 0
+    private var chainStarter: ((String) -> String?)? = null
+
+    /** Linklərin hamısını ardıcıl işlədir: biri bitəndə növbətisi başlayır. İlk linkin xətası qaytarılır. */
+    fun startLinks(links: List<String>, starter: (String) -> String?): String? {
+        val ls = links.map { it.trim() }.filter { it.isNotEmpty() }
+        if (ls.isEmpty()) return "Əvvəlcə post linkini yapışdırın"
+        chainLinks = ls; chainIdx = 0; chainStarter = starter
+        val err = starter(ls[0])
+        if (err != null) { chainStarter = null; chainLinks = emptyList() }
+        return err
+    }
+
+    private fun advanceChain(delayMs: Long) {
+        val st = chainStarter ?: return
+        if (chainIdx + 1 >= chainLinks.size) { chainStarter = null; chainLinks = emptyList(); return }
+        chainIdx++
+        val l = chainLinks[chainIdx]
+        val n = chainIdx + 1; val tot = chainLinks.size
+        h.postDelayed({
+            if (chainStarter == null || Store.state != "idle") return@postDelayed
+            DiagLog.log("follow", "növbəti link $n/$tot")
+            val err = st(l)
+            if (err != null) {
+                Store.statusText = "Link $n/$tot: $err"; Store.version++
+                advanceChain(1500)
+            }
+        }, delayMs)
     }
 
     internal fun finish(msg: String) {
@@ -308,6 +341,7 @@ class FollowService : AccessibilityService() {
         Store.nextAt = 0
         Store.current = null
         Store.version++
+        advanceChain(6000)
     }
 
     // ---------- post linki rejimi: bəyənənləri topla və follow et ----------

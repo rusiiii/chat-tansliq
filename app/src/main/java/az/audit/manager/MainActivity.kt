@@ -68,6 +68,10 @@ class MainActivity : Activity() {
     private lateinit var rgSource: RadioGroup
     private lateinit var etCompetitor: EditText
     private lateinit var etStoryPost: EditText
+    private lateinit var lbFollow: LinkBox
+    private lateinit var lbStory: LinkBox
+    private lateinit var lbLike: LinkBox
+    private lateinit var lbSend: LinkBox
     private lateinit var llCommentOpts: View
     private lateinit var cbCLike: CheckBox
     private lateinit var etCLikes: EditText
@@ -371,8 +375,13 @@ class MainActivity : Activity() {
     }
 
     private fun bindSend() {
-        findViewById<EditText>(R.id.etSmLink).setText(StoryStore.smLink)
-        findViewById<EditText>(R.id.etSmText).setText(StoryStore.smText)
+        val smEt = findViewById<EditText>(R.id.etSmLink)
+        smEt.setText(StoryStore.smLink)
+        lbSend = LinkBox(this, smEt, "send")
+        for (i in 1..5) findViewById<EditText>(smTextIds[i - 1]).setText(StoryStore.smTextAt(i))
+        findViewById<RadioButton>(when (StoryStore.smGender) { "female" -> R.id.rbSmGFemale; "male" -> R.id.rbSmGMale; else -> R.id.rbSmGAll }).isChecked = true
+        findViewById<CheckBox>(R.id.cbSmOpen).isChecked = StoryStore.smOpen
+        findViewById<CheckBox>(R.id.cbSmPrivate).isChecked = StoryStore.smPrivate
         findViewById<EditText>(R.id.etSmCount).setText(StoryStore.smCount.toString())
         findViewById<EditText>(R.id.etSmMin).setText(StoryStore.smMin.toString())
         findViewById<EditText>(R.id.etSmMax).setText(StoryStore.smMax.toString())
@@ -398,9 +407,16 @@ class MainActivity : Activity() {
         }
     }
 
+    private val smTextIds = intArrayOf(R.id.etSmText1, R.id.etSmText2, R.id.etSmText3, R.id.etSmText4, R.id.etSmText5)
+
     private fun saveSmFields() {
-        StoryStore.smLink = findViewById<EditText>(R.id.etSmLink).text.toString().trim()
-        StoryStore.smText = findViewById<EditText>(R.id.etSmText).text.toString()
+        StoryStore.smLink = lbSend.links().firstOrNull() ?: ""
+        for (i in 1..5) StoryStore.setSmTextAt(i, findViewById<EditText>(smTextIds[i - 1]).text.toString())
+        StoryStore.smGender = when (findViewById<RadioGroup>(R.id.rgSmGender).checkedRadioButtonId) {
+            R.id.rbSmGFemale -> "female"; R.id.rbSmGMale -> "male"; else -> "all"
+        }
+        StoryStore.smOpen = findViewById<CheckBox>(R.id.cbSmOpen).isChecked
+        StoryStore.smPrivate = findViewById<CheckBox>(R.id.cbSmPrivate).isChecked
         StoryStore.smCount = intOf(findViewById(R.id.etSmCount), 30).coerceAtLeast(1)
         val mn = intOf(findViewById(R.id.etSmMin), 25).coerceAtLeast(10)
         StoryStore.smMin = mn
@@ -421,14 +437,21 @@ class MainActivity : Activity() {
         if (Store.state == "paused") { s.resume(); return }
         if (Store.state == "running") { toast("Artıq işləyir"); return }
         saveSmFields()
-        if (s.parsePostPath(StoryStore.smLink) == null) { toast("Post linki tanınmadı. Nümunə: instagram.com/p/XXXXXXX/"); return }
-        if (StoryStore.smMessages().isEmpty()) { toast("Göndəriləcək mesaj mətnini yazın"); return }
+        val links = lbSend.links()
+        if (links.isEmpty()) { toast("Əvvəlcə post linkini yapışdırın"); return }
+        if (links.any { s.parsePostPath(it) == null }) { toast("Bir link tanınmadı. Nümunə: instagram.com/p/XXXXXXX/"); return }
+        if (StoryStore.smMessages().isEmpty()) { toast("Ən azı bir mesaj şablonu yazın"); return }
+        if (!StoryStore.smOpen && !StoryStore.smPrivate) { toast("Açıq və ya qapalı profildən ən azı birini seçin"); return }
         android.app.AlertDialog.Builder(this)
             .setTitle("Mesajlar göndərilsin?")
-            .setMessage("Ən çox ${StoryStore.smCount} nəfərə şəxsi mesaj göndəriləcək. Instagram kütləvi mesajları məhdudlaşdıra bilər, gözləmə vaxtını az qoymayın.")
+            .setMessage("${links.size} link üzrə hər biri üçün ən çox ${StoryStore.smCount} nəfərə şəxsi mesaj göndəriləcək. Instagram kütləvi mesajları məhdudlaşdıra bilər, gözləmə vaxtını az qoymayın.")
             .setNegativeButton("Ləğv et", null)
             .setPositiveButton("Göndər") { _, _ ->
-                service()?.withAccount { val err = service()?.startSend(); if (err != null) toast(err) }
+                service()?.withAccount {
+                    val sv = service()
+                    val err = sv?.startLinks(links) { l -> StoryStore.smLink = l; sv.startSend() }
+                    if (err != null) toast(err)
+                }
             }
             .show()
     }
@@ -547,6 +570,7 @@ class MainActivity : Activity() {
         val link = findViewById<EditText>(R.id.etLPost)
         val rg = findViewById<RadioGroup>(R.id.rgLSrc)
         link.setText(StoryStore.lkLink)
+        lbLike = LinkBox(this, link, "like")
         rg.check(when (StoryStore.lkSrc) { "comments" -> R.id.rbLComments; "both" -> R.id.rbLBoth; "feed" -> R.id.rbLFeed; else -> R.id.rbLLikers })
         findViewById<CheckBox>(R.id.cbLPosts).isChecked = StoryStore.lkPosts
         findViewById<CheckBox>(R.id.cbLStories).isChecked = StoryStore.lkStories
@@ -605,7 +629,9 @@ class MainActivity : Activity() {
         if (StoryStore.lkSrc != "feed" && !StoryStore.lkPosts && !StoryStore.lkStories) { toast("Ən azı post və ya stori seçin"); return }
         if (StoryStore.lkSrc != "feed" && StoryStore.lkLink.isEmpty()) { toast("Əvvəlcə post linkini yapışdırın"); return }
         s.withAccount {
-            val err = s.startLikes()
+            val links = lbLike.links()
+            val err = if (StoryStore.lkSrc != "feed" && links.size > 1) s.startLinks(links) { l -> StoryStore.lkLink = l; s.startLikes() }
+            else s.startLikes()
             if (err != null) toast(err)
         }
     }
@@ -630,6 +656,7 @@ class MainActivity : Activity() {
 
         val et = findViewById<EditText>(R.id.etPost)
         et.setText(Store.lastLink)
+        lbFollow = LinkBox(this, et, "follow")
         val rg = findViewById<RadioGroup>(R.id.rgGender)
         rg.check(when (Store.gender) { "female" -> R.id.rbFemale; "male" -> R.id.rbMale; else -> R.id.rbAll })
         val note = findViewById<TextView>(R.id.tvGenderNote)
@@ -673,10 +700,13 @@ class MainActivity : Activity() {
         if (Store.state == "paused") { s.resume(); return }
         if (Store.state == "running") { toast("Artıq işləyir"); return }
 
-        val link = findViewById<EditText>(R.id.etPost).text.toString().trim()
-        Store.lastLink = link
-        if (link.isEmpty()) { toast("Əvvəlcə post linkini yapışdırın"); return }
-        s.withAccount { if (!s.startFromPost(link)) toast("Link tanınmadı. Nümunə: instagram.com/p/XXXXXXX/") }
+        val links = lbFollow.links()
+        Store.lastLink = links.firstOrNull() ?: ""
+        if (links.isEmpty()) { toast("Əvvəlcə post linkini yapışdırın"); return }
+        s.withAccount {
+            val err = s.startLinks(links) { l -> if (s.startFromPost(l)) null else "Link tanınmadı. Nümunə: instagram.com/p/XXXXXXX/" }
+            if (err != null) toast(err)
+        }
     }
 
     // ================= STORİ =================
@@ -718,6 +748,7 @@ class MainActivity : Activity() {
         )
         etCompetitor.setText(StoryStore.competitor)
         etStoryPost.setText(StoryStore.postLink)
+        lbStory = LinkBox(this, etStoryPost, "story")
         cbCLike.isChecked = StoryStore.likeComments
         etCLikes.setText(StoryStore.commentLikesMax.toString())
         cbCStories.isChecked = StoryStore.storiesAfter
@@ -753,7 +784,7 @@ class MainActivity : Activity() {
     private fun updateSourceFields() {
         etCompetitor.visibility = if (rgSource.checkedRadioButtonId == R.id.rbSrcCompetitor) View.VISIBLE else View.GONE
         val sid = rgSource.checkedRadioButtonId
-        etStoryPost.visibility = if (sid == R.id.rbSrcPost || sid == R.id.rbSrcComments) View.VISIBLE else View.GONE
+        lbStory.setVisible(if (sid == R.id.rbSrcPost || sid == R.id.rbSrcComments) View.VISIBLE else View.GONE)
         llCommentOpts.visibility = if (sid == R.id.rbSrcComments) View.VISIBLE else View.GONE
     }
 
@@ -796,7 +827,10 @@ class MainActivity : Activity() {
         if (Store.state == "running") { toast("Artıq işləyir"); return }
         saveStoryFields()
         s.withAccount {
-            val err = s.startStories()
+            val usesLink = StoryStore.source == "post" || StoryStore.source == "comments"
+            val links = lbStory.links()
+            val err = if (usesLink && links.size > 1) s.startLinks(links) { l -> StoryStore.postLink = l; s.startStories() }
+            else s.startStories()
             if (err != null) toast(err)
         }
     }

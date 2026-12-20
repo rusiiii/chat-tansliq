@@ -249,15 +249,24 @@ object StoryStore {
         get() = gs("smLink", ""); set(v) = ss("smLink", v)
     var smSrc: String
         get() = gs("smSrc", "both"); set(v) = ss("smSrc", v)
-    var smText: String
-        get() = gs("smText", ""); set(v) = ss("smText", v)
+    fun smTextAt(i: Int): String = gs("smText$i", if (i == 1) gs("smText", "") else "")
+    fun setSmTextAt(i: Int, v: String) = ss("smText$i", v)
+    var smOpen: Boolean
+        get() = gb("smOpen", true); set(v) = sb("smOpen", v)
+    var smPrivate: Boolean
+        get() = gb("smPrivate", false); set(v) = sb("smPrivate", v)
+    var smGender: String
+        get() = gs("smGender", "all"); set(v) = ss("smGender", v)
+    var smRot: Int
+        get() = gi("smRot", 0); set(v) = si("smRot", v)
     var smCount: Int
         get() = gi("smCount", 30); set(v) = si("smCount", v)
     var smMin: Int
         get() = gi("smMin", 25); set(v) = si("smMin", v)
     var smMax: Int
         get() = gi("smMax", 60); set(v) = si("smMax", v)
-    fun smMessages(): List<String> = smText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    /** Boş olmayan mesaj şablonları (1–5), sıra ilə növbələşir. */
+    fun smMessages(): List<String> = (1..5).map { smTextAt(it).trim() }.filter { it.isNotEmpty() }
 
     private val smSent = HashSet<String>()
     @Synchronized fun smWas(n: String) = smSent.contains(n)

@@ -15,6 +15,11 @@ class SendBot(private val svc: FollowService) {
     private var idx = 0
     private var resumer: () -> Unit = {}
     private var firstDump = true
+    private var dumpedOpenNoBtn = false
+    private var skipPriv = 0
+    private var skipGender = 0
+    private var skipNoBtn = 0
+    private var skipOther = 0
 
     private val msgWords = setOf("message", "mesaj", "mesaj göndər", "mesaj gönder", "mesaj yaz", "сообщение", "nachricht", "enviar mensaje", "message ")
     private val sendWords = setOf("send", "göndər", "gönder", "отправить", "senden", "enviar", "envoyer")
@@ -71,7 +76,8 @@ class SendBot(private val svc: FollowService) {
             svc.finish("Mesaj göndəriləcək yeni istifadəçi tapılmadı (${names.size} nəfərin hamısına əvvəl yazılıb)")
             return null
         }
-        queue = fresh; idx = 0; firstDump = true
+        queue = fresh; idx = 0; firstDump = true; dumpedOpenNoBtn = false
+        skipPriv = 0; skipGender = 0; skipNoBtn = 0; skipOther = 0
         StoryStore.smDone = 0; StoryStore.smFail = 0; StoryStore.smSkip = 0
         Store.mode = "send"
         Store.state = "running"
@@ -82,7 +88,10 @@ class SendBot(private val svc: FollowService) {
     }
 
     private fun finishUp() {
-        svc.finish("Bitdi: ${StoryStore.smDone} mesaj göndərildi, ${StoryStore.smSkip} keçildi, ${StoryStore.smFail} problem")
+        svc.finish(
+            "Bitdi: ${StoryStore.smDone} mesaj göndərildi, ${StoryStore.smSkip} keçildi " +
+                "(qapalı/Message yox: ${skipPriv + skipNoBtn}, cins: $skipGender, digər: $skipOther), ${StoryStore.smFail} problem"
+        )
     }
 
     private fun nextUser() {
@@ -126,6 +135,19 @@ class SendBot(private val svc: FollowService) {
         return false
     }
 
+    private fun textsAbove(roots: List<AccessibilityNodeInfo>, btn: AccessibilityNodeInfo): List<String> {
+        val br = Rect(); btn.getBoundsInScreen(br)
+        val r = Rect()
+        val out = ArrayList<String>()
+        for (root in roots) for (n in Screen.ordered(root)) {
+            val t = n.text?.toString() ?: continue
+            if (t.isBlank()) continue
+            n.getBoundsInScreen(r)
+            if (r.top < br.top) out.add(t)
+        }
+        return out
+    }
+
     private fun isPrivate(roots: List<AccessibilityNodeInfo>): Boolean =
         roots.any { root -> Screen.ordered(root).any { n -> val t = Screen.norm(n.text); privWords.any { t.startsWith(it) } } }
 
@@ -156,13 +178,29 @@ class SendBot(private val svc: FollowService) {
             if (tries < 3) { later(2500) { profileStep(name, tries + 1) }; return }
             fail(name, "profil açılmadı", roots, "send-profil-acilmadi"); return
         }
-        if (blocked(roots)) { skip(name, "Qadağan olunmuş yazı"); return }
+        if (blocked(roots)) { skipOther++; skip(name, "Qadağan olunmuş yazı"); return }
         val btn = messageButton(roots)
+        val priv = isPrivate(roots)
+        // açıq / qapalı seçimi (Message düyməsini gözləmədən, vaxta qənaət üçün)
+        if (priv && !StoryStore.smPrivate) { skipPriv++; skip(name, "qapalı profil (seçimə görə keçildi)"); return }
+        if (!priv && !StoryStore.smOpen) { skipOther++; skip(name, "açıq profil (seçimə görə keçildi)"); return }
         if (btn == null) {
             if (tries < 2) { later(2000) { profileStep(name, tries + 1) }; return }
-            if (firstDump) { firstDump = false; safeDump(roots, "send-profil-yox") }
-            skip(name, if (isPrivate(roots)) "qapalı profil (Message düyməsi yoxdur)" else "Message düyməsi yoxdur")
+            if (priv) {
+                skipPriv++
+                if (firstDump) { firstDump = false; safeDump(roots, "send-profil-yox") }
+            } else {
+                skipNoBtn++
+                if (!dumpedOpenNoBtn) { dumpedOpenNoBtn = true; safeDump(roots, "send-profil-yox-aciq") }
+            }
+            skip(name, if (priv) "qapalı profil (Message düyməsi yoxdur)" else "Message düyməsi yoxdur")
             return
+        }
+        // cins seçimi: Message düyməsindən yuxarıdakı mətnlər (ad, soyad, bio)
+        if (StoryStore.smGender != "all") {
+            val g = Names.detect(textsAbove(roots, btn))
+            if (g == null) { skipGender++; skip(name, "cins təyin edilmədi (keçildi)"); return }
+            if (g != StoryStore.smGender) { skipGender++; skip(name, "cins uyğun deyil (keçildi)"); return }
         }
         log("Message düyməsi basılır")
         svc.tapAt(btn)
@@ -191,7 +229,8 @@ class SendBot(private val svc: FollowService) {
             return
         }
         val msgs = StoryStore.smMessages()
-        val text = msgs[(Math.random() * msgs.size).toInt().coerceIn(0, msgs.size - 1)]
+        val rot = StoryStore.smRot
+        val text = msgs[Math.floorMod(rot, msgs.size)]
         et.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val args = Bundle()
         args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
@@ -273,6 +312,7 @@ class SendBot(private val svc: FollowService) {
             return
         }
         StoryStore.smDone++
+        StoryStore.smRot = StoryStore.smRot + 1
         StoryStore.smAdd(name)
         Store.version++
         log("mesaj göndərildi: @$name (${StoryStore.smDone})")
