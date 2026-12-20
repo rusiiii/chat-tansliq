@@ -23,11 +23,14 @@ class SendBot(private val svc: FollowService) {
 
     private val msgWords = setOf("message", "mesaj", "mesaj göndər", "mesaj gönder", "mesaj yaz", "сообщение", "nachricht", "enviar mensaje", "message ")
     private val sendWords = setOf("send", "göndər", "gönder", "отправить", "senden", "enviar", "envoyer")
+    private val optionWords = setOf("options", "more options", "seçimlər", "seçenekler", "daha çox", "параметры", "ещё", "more")
+    private val menuSendWords = listOf("send message", "mesaj göndər", "mesaj gönder", "отправить сообщение", "nachricht senden", "enviar mensaje")
     private val privWords = listOf("this account is private", "this profile is private", "bu hesab gizlidir", "bu profil gizlidir", "hesab gizlidir", "bu hesap gizli", "закрытый")
     private val vocab = setOf(
         "message", "message…", "send", "back", "camera", "gallery", "stickers", "follow", "following", "requested",
         "video call", "audio call", "options", "posts", "followers", "grid view", "reels", "reposted", "photos of you",
-        "profile picture", "share profile", "mesaj", "göndər", "izlə", "geri", "sticker"
+        "profile picture", "share profile", "about this account", "hide your story", "copy profile url", "share this profile",
+        "qr code", "send message", "restrict", "block", "report", "unfollow", "mute", "mesaj", "göndər", "izlə", "geri", "sticker"
     )
     private val tokRe = Regex("(t|d|hint)=\"([^\"]*)\"")
 
@@ -135,8 +138,9 @@ class SendBot(private val svc: FollowService) {
         return false
     }
 
-    private fun textsAbove(roots: List<AccessibilityNodeInfo>, btn: AccessibilityNodeInfo): List<String> {
-        val br = Rect(); btn.getBoundsInScreen(br)
+    private fun textsAbove(roots: List<AccessibilityNodeInfo>, btn: AccessibilityNodeInfo?): List<String> {
+        val br = Rect()
+        if (btn != null) btn.getBoundsInScreen(br) else br.top = (svc.resources.displayMetrics.heightPixels * 0.5).toInt()
         val r = Rect()
         val out = ArrayList<String>()
         for (root in roots) for (n in Screen.ordered(root)) {
@@ -169,6 +173,58 @@ class SendBot(private val svc: FollowService) {
         return null
     }
 
+    /** Profilin yuxarı sağındakı ⋮ (Options) düyməsi. */
+    private fun optionsButton(roots: List<AccessibilityNodeInfo>): AccessibilityNodeInfo? {
+        val dm = svc.resources.displayMetrics
+        val r = Rect()
+        for (root in roots) for (n in Screen.ordered(root)) {
+            val d = Screen.norm(n.contentDescription); val t = Screen.norm(n.text)
+            if (d !in optionWords && t !in optionWords) continue
+            var c: AccessibilityNodeInfo = n
+            var up = 0
+            while (!c.isClickable && up < 3) { c = c.parent ?: break; up++ }
+            if (!c.isClickable) continue
+            c.getBoundsInScreen(r)
+            if (r.top > dm.heightPixels * 0.2 || r.centerX() < dm.widthPixels * 0.75 || r.width() <= 0) continue
+            return c
+        }
+        return null
+    }
+
+    /** ⋮ menyusunda "Send message" bəndi (ayrıca pəncərədə açılır). */
+    private fun menuStep(name: String, tries: Int, priv: Boolean) {
+        if (!running()) return
+        val roots = allRoots()
+        if (roots.any { svc.containsAny(it, FollowService.BLOCK) }) { svc.safetyStop(); return }
+        val r = Rect()
+        var item: AccessibilityNodeInfo? = null
+        for (root in roots) {
+            for (n in Screen.ordered(root)) {
+                val t = Screen.norm(n.text); val d = Screen.norm(n.contentDescription)
+                if (menuSendWords.none { t == it || d == it }) continue
+                var c: AccessibilityNodeInfo = n
+                var up = 0
+                while (!c.isClickable && up < 3) { c = c.parent ?: break; up++ }
+                if (!c.isClickable) continue
+                c.getBoundsInScreen(r)
+                if (r.width() > 30 && r.height() > 30) { item = c; break }
+            }
+            if (item != null) break
+        }
+        if (item == null) {
+            if (tries < 2) { later(1200) { menuStep(name, tries + 1, priv) }; return }
+            safeDump(roots, "send-menyu-yox")
+            svc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            if (priv) skipPriv++ else skipNoBtn++
+            skip(name, "menyuda Send message yoxdur")
+            return
+        }
+        if (tries == 0 && StoryStore.smDone == 0) safeDump(roots, "send-menyu")
+        log("Send message bəndi basılır")
+        svc.tapAt(item)
+        later(3500) { composerStep(name, 0, null) }
+    }
+
     private fun profileStep(name: String, tries: Int) {
         if (!running()) return
         val roots = allRoots()
@@ -180,27 +236,32 @@ class SendBot(private val svc: FollowService) {
         }
         if (blocked(roots)) { skipOther++; skip(name, "Qadağan olunmuş yazı"); return }
         val btn = messageButton(roots)
+        if (btn == null && tries < 2) { later(2000) { profileStep(name, tries + 1) }; return }  // profil tam yüklənsin
         val priv = isPrivate(roots)
         // açıq / qapalı seçimi (Message düyməsini gözləmədən, vaxta qənaət üçün)
         if (priv && !StoryStore.smPrivate) { skipPriv++; skip(name, "qapalı profil (seçimə görə keçildi)"); return }
         if (!priv && !StoryStore.smOpen) { skipOther++; skip(name, "açıq profil (seçimə görə keçildi)"); return }
-        if (btn == null) {
-            if (tries < 2) { later(2000) { profileStep(name, tries + 1) }; return }
-            if (priv) {
-                skipPriv++
-                if (firstDump) { firstDump = false; safeDump(roots, "send-profil-yox") }
-            } else {
-                skipNoBtn++
-                if (!dumpedOpenNoBtn) { dumpedOpenNoBtn = true; safeDump(roots, "send-profil-yox-aciq") }
-            }
-            skip(name, if (priv) "qapalı profil (Message düyməsi yoxdur)" else "Message düyməsi yoxdur")
-            return
-        }
-        // cins seçimi: Message düyməsindən yuxarıdakı mətnlər (ad, soyad, bio)
+        // cins seçimi: Message düyməsindən (yoxdursa profilin yuxarı hissəsindən) yuxarıdakı mətnlər
         if (StoryStore.smGender != "all") {
             val g = Names.detect(textsAbove(roots, btn))
             if (g == null) { skipGender++; skip(name, "cins təyin edilmədi (keçildi)"); return }
             if (g != StoryStore.smGender) { skipGender++; skip(name, "cins uyğun deyil (keçildi)"); return }
+        }
+        if (btn == null) {
+            if (tries < 2) { later(2000) { profileStep(name, tries + 1) }; return }
+            // Message düyməsi yoxdur (qapalı profil və s.): ⋮ menyusu → "Send message"
+            val opt = optionsButton(roots)
+            if (opt != null) {
+                log("Message düyməsi yoxdur, ⋮ menyusu açılır")
+                if (firstDump) { firstDump = false; safeDump(roots, "send-profil-yox") }
+                svc.tapAt(opt)
+                later(1800) { menuStep(name, 0, priv) }
+                return
+            }
+            if (priv) skipPriv++ else skipNoBtn++
+            if (!priv && !dumpedOpenNoBtn) { dumpedOpenNoBtn = true; safeDump(roots, "send-profil-yox-aciq") }
+            skip(name, "Message və ⋮ düyməsi tapılmadı")
+            return
         }
         log("Message düyməsi basılır")
         svc.tapAt(btn)
@@ -215,13 +276,13 @@ class SendBot(private val svc: FollowService) {
         return null
     }
 
-    private fun composerStep(name: String, tries: Int, btn: AccessibilityNodeInfo) {
+    private fun composerStep(name: String, tries: Int, btn: AccessibilityNodeInfo?) {
         if (!running()) return
         val roots = allRoots()
         if (roots.any { svc.containsAny(it, FollowService.BLOCK) }) { svc.safetyStop(); return }
         val et = findInput(roots)
         if (et == null) {
-            if (tries == 1) { try { btn.refresh() } catch (e: Exception) { }; svc.clickNode(btn) }
+            if (tries == 1 && btn != null) { try { btn.refresh() } catch (e: Exception) { }; svc.clickNode(btn) }
             if (tries < 3) { later(2000) { composerStep(name, tries + 1, btn) }; return }
             safeDump(roots, "send-yazi-yox")
             skip(name, "mesaj yazmaq mümkün deyil")

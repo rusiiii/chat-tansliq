@@ -388,7 +388,7 @@ class MainActivity : Activity() {
         findViewById<RadioButton>(when (StoryStore.smSrc) { "likes" -> R.id.rbSmLikes; "comments" -> R.id.rbSmComments; else -> R.id.rbSmBoth }).isChecked = true
         findViewById<TextView>(R.id.tvSmNote).text =
             "Proqram postu açır, bəyənən/şərh yazanların siyahısını toplayır, sonra hər birinin profilinə girib Message düyməsi ilə mesaj yazır. " +
-            "Qapalı profillərə (Message düyməsi olmayanlara) və ərəb/fars/rus/erməni yazılı profillərə yazılmır. Eyni nəfərə ikinci dəfə yazılmır."
+            "Message düyməsi yoxdursa, profilin ⋮ menyusundan Send message seçilir. Mesajı qəbul etməyən profillər və ərəb/fars/rus/erməni yazılı profillər keçilir. Eyni nəfərə ikinci dəfə yazılmır."
         findViewById<Button>(R.id.btnMsgTabSend).setOnClickListener { msgTab(true) }
         findViewById<Button>(R.id.btnMsgTabDel).setOnClickListener { msgTab(false) }
         msgTab(true)
