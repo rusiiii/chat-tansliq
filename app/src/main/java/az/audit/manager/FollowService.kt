@@ -70,6 +70,22 @@ class FollowService : AccessibilityService() {
     val accountBot: AccountBot by lazy { AccountBot(this) }
     val sendBot: SendBot by lazy { SendBot(this) }
     val browseBot: BrowseBot by lazy { BrowseBot(this) }
+    val commentWriter: CommentWriter by lazy { CommentWriter(this) }
+    val tagBot: TagBot by lazy { TagBot(this) }
+
+    /** Verilmiş adları Follow mühərriki ilə follow edir (Hashtag/Lokasiya tabından keçid). */
+    internal fun startFollowNames(names: List<String>) {
+        Store.addAll(names)
+        Recorder.stop()
+        keepAwake(true)
+        sessionDone = 0; batch = 0; failStreak = 0
+        queue = HashSet(names)
+        Store.mode = "follow"
+        Store.state = "running"
+        Store.statusText = "${names.size} nəfər follow ediləcək"
+        Store.version++
+        schedule(2000) { next() }
+    }
 
     /**
      * "Təbii gəzinti": hər N əməliyyatdan sonra işi saxlayıb ana səhifədə insan kimi gəzir, sonra [resume] (yoxdursa [normal]) çağırılır.
@@ -156,7 +172,7 @@ class FollowService : AccessibilityService() {
         return r
     }
 
-    internal fun secName() = if (StoryStore.smActive) "send" else when (Store.mode) { "story" -> "story"; "unfollow" -> "unfollow"; "dm" -> "dm"; "withdraw" -> "withdraw"; "account" -> "account"; else -> "follow" }
+    internal fun secName() = if (StoryStore.smActive) "send" else when (Store.mode) { "story" -> "story"; "tag" -> "tag"; "unfollow" -> "unfollow"; "dm" -> "dm"; "withdraw" -> "withdraw"; "account" -> "account"; else -> "follow" }
 
     fun startDm(): String? {
         if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
@@ -957,6 +973,8 @@ class FollowService : AccessibilityService() {
     }
 
     private fun filterReason(root: AccessibilityNodeInfo, btn: AccessibilityNodeInfo, user: String): String? {
+        val br0 = android.graphics.Rect(); btn.getBoundsInScreen(br0)
+        if (Rules.verifiedAbove(root, br0.top)) return "Təsdiqlənmiş hesab (keçildi)"
         val priv = containsAny(root, privatePhrases)
         if (priv && !Store.allowPrivate) return "Qapalı profil (keçildi)"
         if (!priv && !Store.allowOpen) return "Açıq profil (keçildi)"
@@ -1110,11 +1128,12 @@ class FollowService : AccessibilityService() {
         Store.version++
         val goNext = { schedule(delayMs) { if (status == Store.SKIP) next() else browseGate("follow") { next() } } }
         val eS = Store.fEngStory; val eP = Store.fEngPhoto; val eV = Store.fEngVideo; val eR = Store.fEngReel
+        val eC = Store.fEngComment && StoryStore.cmList().isNotEmpty() && (eP || eV || eR)
         if (status == Store.OK && !wasPrivate && (eS || eP || eV || eR)) {
             Store.statusText = "@${p.name}: stori / post"
             Store.version++
             schedule(2500) {
-                if (Store.state == "running") storyBot.engageUser(p.name, eS, eP, eV, eR) { schedule(1500) { goNext() } }
+                if (Store.state == "running") storyBot.engageUser(p.name, eS, eP, eV, eR, comment = eC) { schedule(1500) { goNext() } }
             }
         } else goNext()
     }

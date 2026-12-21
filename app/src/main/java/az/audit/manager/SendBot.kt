@@ -235,6 +235,8 @@ class SendBot(private val svc: FollowService) {
             fail(name, "profil açılmadı", roots, "send-profil-acilmadi"); return
         }
         if (blocked(roots)) { skipOther++; skip(name, "Qadağan olunmuş yazı"); return }
+        val hh0 = svc.resources.displayMetrics.heightPixels
+        if (roots.any { Rules.verifiedAbove(it, (hh0 * 0.45).toInt()) }) { skipOther++; skip(name, "təsdiqlənmiş hesab (keçildi)"); return }
         val btn = messageButton(roots)
         if (btn == null && tries < 2) { later(2000) { profileStep(name, tries + 1) }; return }  // profil tam yüklənsin
         val priv = isPrivate(roots)

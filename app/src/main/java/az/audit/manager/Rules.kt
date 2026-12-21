@@ -53,4 +53,31 @@ object Rules {
     }
 
     fun lower(s: String) = s.lowercase(Locale.ROOT)
+
+    /** "Təsdiqlənmiş hesab" (mavi qalıq) işarəsi: "Verified", "ad, Verified", "ad Verified". */
+    fun isVerifiedLabel(s: String?): Boolean {
+        val t = s?.trim()?.lowercase(Locale.ROOT) ?: return false
+        if (t.isEmpty() || t.length > 90) return false
+        return t == "verified" || t == "verified account" || t.endsWith(", verified") || t.endsWith(" verified") ||
+            t == "doğrulanmış hesap" || t == "doğrulanmış" || t.endsWith(" doğrulanmış hesap") || t == "onaylı hesap" ||
+            t == "подтвержденный аккаунт"
+    }
+
+    /** Ekranın yuxarı hissəsində (Y < [maxTop]) təsdiqlənmiş hesab işarəsi varmı. */
+    fun verifiedAbove(root: android.view.accessibility.AccessibilityNodeInfo, maxTop: Int): Boolean {
+        val r = android.graphics.Rect()
+        for (n in Screen.ordered(root)) {
+            if (!isVerifiedLabel(n.text?.toString()) && !isVerifiedLabel(n.contentDescription?.toString())) continue
+            n.getBoundsInScreen(r)
+            if (r.width() > 0 && r.top < maxTop) return true
+        }
+        return false
+    }
+
+    /** Sponsorlu / reklam yazısı (dəqiq söz). */
+    fun isSponsoredLabel(s: String?): Boolean {
+        val t = s?.trim()?.lowercase(Locale.ROOT) ?: return false
+        return t == "sponsored" || t == "sponsorlu" || t == "reklam" || t == "реклама" || t == "paid partnership" ||
+            t.startsWith("sponsored ") || t.startsWith("sponsorlu ")
+    }
 }

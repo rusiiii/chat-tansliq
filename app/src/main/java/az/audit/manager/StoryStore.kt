@@ -249,6 +249,47 @@ object StoryStore {
         get() = gs("smLink", ""); set(v) = ss("smLink", v)
     var smSrc: String
         get() = gs("smSrc", "both"); set(v) = ss("smSrc", v)
+    // ---- Hashtag / Lokasiya tabı ----
+    var tgKind: String get() = gs("tgKind", "tag"); set(v) = ss("tgKind", v)
+    var tgText: String get() = gs("tgText", ""); set(v) = ss("tgText", v)
+    var tgCount: Int get() = gi("tgCount", 20); set(v) = si("tgCount", v)
+    var tgLike: Boolean get() = gb("tgLike", true); set(v) = sb("tgLike", v)
+    var tgStory: Boolean get() = gb("tgStory", false); set(v) = sb("tgStory", v)
+    var tgFollow: Boolean get() = gb("tgFollow", false); set(v) = sb("tgFollow", v)
+    var tgComment: Boolean get() = gb("tgComment", false); set(v) = sb("tgComment", v)
+    var tgFlLikers: Boolean get() = gb("tgFlLikers", false); set(v) = sb("tgFlLikers", v)
+    var tgFlComm: Boolean get() = gb("tgFlComm", false); set(v) = sb("tgFlComm", v)
+    var tgPerPost: Int get() = gi("tgPerPost", 10); set(v) = si("tgPerPost", v)
+    var tgMin: Int get() = gi("tgMin", 20); set(v) = si("tgMin", v)
+    var tgMax: Int get() = gi("tgMax", 45); set(v) = si("tgMax", v)
+    @Volatile var tgPosts = 0
+    @Volatile var tgLiked = 0
+    @Volatile var tgStories = 0
+    @Volatile var tgNames = 0
+
+    // ---- Şərh şablonları (5 ədəd), bütün bölmələr üçün ortaq ----
+    fun cmAt(i: Int): String = gs("cm$i", "")
+    fun setCmAt(i: Int, v: String) = ss("cm$i", v)
+    fun cmList(): List<String> = (1..5).map { cmAt(it).trim() }.filter { it.isNotEmpty() }
+    var cmRot: Int
+        get() = gi("cmRot", 0); set(v) = si("cmRot", v)
+    /** Növbəti şablon (növbə ilə, təkrarlanmasın deyə). */
+    fun cmNext(): String? {
+        val l = cmList()
+        if (l.isEmpty()) return null
+        val t = l[Math.floorMod(cmRot, l.size)]
+        cmRot = cmRot + 1
+        return t
+    }
+    var cmStoryShared: Boolean
+        get() = gb("cmStoryShared", false); set(v) = sb("cmStoryShared", v)
+    /** LIKE tabı: bəyənilən postlara (profil postu və ana lent) şərh yaz. */
+    var lkCmPost: Boolean
+        get() = gb("lkCmPost", false); set(v) = sb("lkCmPost", v)
+    @Volatile var engComment = false
+    @Volatile var cmDone = 0
+    @Volatile var cmFail = 0
+
     fun smTextAt(i: Int): String = gs("smText$i", if (i == 1) gs("smText", "") else "")
     fun setSmTextAt(i: Int, v: String) = ss("smText$i", v)
     var smName: Boolean
@@ -336,5 +377,9 @@ object StoryStore {
         set(v) = ss("tab", v)
 
     fun phrases(): List<String> =
-        comments.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+        if (cmStoryShared && cmList().isNotEmpty()) cmList()
+        else comments.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+
+    /** Postlara şərh yazılsınmı (LIKE tabı seçimi, ya da Follow-dan sonrakı müvəqqəti seçim). */
+    val commentPosts: Boolean get() = if (eng) engComment else lkCmPost
 }

@@ -176,6 +176,9 @@ object Store {
     var fEngVideo: Boolean
         get() = prefs?.getBoolean("fEngVideo", false) ?: false
         set(v) { prefs?.edit()?.putBoolean("fEngVideo", v)?.apply() }
+    var fEngComment: Boolean
+        get() = prefs?.getBoolean("fEngComment", false) ?: false
+        set(v) { prefs?.edit()?.putBoolean("fEngComment", v)?.apply() }
     var fEngReel: Boolean
         get() = prefs?.getBoolean("fEngReel", false) ?: false
         set(v) { prefs?.edit()?.putBoolean("fEngReel", v)?.apply() }
@@ -198,6 +201,7 @@ object Store {
     var brLkMin: Int get() = gi("brLkMin", 2); set(v) = si("brLkMin", v)
     var brLkMax: Int get() = gi("brLkMax", 3); set(v) = si("brLkMax", v)
     var brProb: Int get() = gi("brProb", 60); set(v) = si("brProb", v)
+    var brComment: Boolean get() = gb("brComment", false); set(v) = sb("brComment", v)
     var brFollowers: Boolean get() = gb("brFollowers", true); set(v) = sb("brFollowers", v)
     var brFolMin: Int get() = gi("brFolMin", 1); set(v) = si("brFolMin", v)
     var brFolMax: Int get() = gi("brFolMax", 2); set(v) = si("brFolMax", v)

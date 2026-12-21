@@ -135,14 +135,16 @@ class MainActivity : Activity() {
         bindSend()
         bindWd()
         bindAccounts()
+        bindComments()
         bindBrowse()
+        bindTag()
         bindShell()
         showTab("home")
     }
 
     private val featureTitles = mapOf(
         "follow" to "Follow", "story" to "Story izlə", "like" to "Like",
-        "rec" to "Qeyd", "unf" to "Unfollow", "dm" to "Mesaj",
+        "rec" to "Qeyd", "unf" to "Unfollow", "dm" to "Mesaj", "tag" to "Hashtag / Lokasiya",
         "report" to "Hesabat", "settings" to "Ayarlar"
     )
 
@@ -206,6 +208,7 @@ class MainActivity : Activity() {
         secRec.visibility = if (t == "rec") View.VISIBLE else View.GONE
         secUnf.visibility = if (t == "unf") View.VISIBLE else View.GONE
         secDm.visibility = if (t == "dm") View.VISIBLE else View.GONE
+        if (::secTag.isInitialized) secTag.visibility = if (t == "tag") View.VISIBLE else View.GONE
         tabDm.setBackgroundResource(if (t == "dm") R.drawable.bg_purple else R.drawable.bg_card)
         tabUnf.setBackgroundResource(if (t == "unf") R.drawable.bg_purple else R.drawable.bg_card)
         tabRec.setBackgroundResource(if (t == "rec") R.drawable.bg_purple else R.drawable.bg_card)
@@ -216,6 +219,128 @@ class MainActivity : Activity() {
 
     // ================= HESABLAR =================
     private var accShownVersion = -1
+
+    private lateinit var secTag: LinearLayout
+    private lateinit var tvTgStatus: TextView
+    private lateinit var tvTgStats: TextView
+
+    private fun addCheckAfter(anchor: Int, label: String, get: () -> Boolean, set: (Boolean) -> Unit) {
+        val a = findViewById<View>(anchor)
+        val p = a.parent as ViewGroup
+        val c = CheckBox(this)
+        c.text = label; c.setTextColor(Color.WHITE); c.textSize = 15f
+        c.minHeight = (44 * resources.displayMetrics.density).toInt()
+        c.isChecked = get()
+        c.setOnCheckedChangeListener { _, on -> set(on) }
+        p.addView(c, p.indexOfChild(a) + 1)
+    }
+
+    /** Ayarlar: 5 şərh şablonu + hər bölməyə "şərh yaz" qutuları. */
+    private fun bindComments() {
+        val host = findViewById<LinearLayout>(R.id.secSettings)
+        val c = Card(this, host, 14, R.drawable.bg_hero)
+        c.text("Şərh şablonları", 17f, "#FFFFFF", bold = true, top = 0)
+        c.text("Postlara yazılacaq 5 fərqli şərh. Proqram onları növbə ilə işlədir ki, eyni mətn təkrarlanmasın (spamdan qorunmaq üçün). Boş buraxılanlar işlənmir. Şərh yalnız hər bölmədə \"Şərh yaz\" qutusu işarələnəndə yazılır.", 12f)
+        for (i in 1..5) c.field("Şərh $i", StoryStore.cmAt(i), { StoryStore.setCmAt(i, it) })
+        c.text("Diqqət: Instagram eyni anda çox şərhi spam sayır. Gündə az sayda və uzun fasilə ilə yazın.", 11f, "#8A8A99")
+
+        addCheckAfter(R.id.cbFEngReel, "Postuna şərh yaz (şablonlardan; yuxarıdakı post növlərindən ən azı biri seçili olmalıdır)", { Store.fEngComment }, { Store.fEngComment = it })
+        addCheckAfter(R.id.cbLStories, "Bəyənilən postlara şərh yaz (profil postu və ana lent, şablonlardan)", { StoryStore.lkCmPost }, { StoryStore.lkCmPost = it })
+        addCheckAfter(R.id.cbComment, "Stori şərhi üçün yuxarıdakı yerinə Ayarlar-dakı 5 şablondan istifadə et", { StoryStore.cmStoryShared }, { StoryStore.cmStoryShared = it })
+    }
+
+    /** Yeni tab: Hashtag və Lokasiya. */
+    private fun bindTag() {
+        // ana ekranda kafel
+        val tileSet = findViewById<View>(R.id.tileSet)
+        val row = tileSet.parent as LinearLayout
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        val tile = LinearLayout(this)
+        tile.orientation = LinearLayout.HORIZONTAL
+        tile.gravity = android.view.Gravity.CENTER_VERTICAL
+        tile.setBackgroundResource(R.drawable.bg_tile)
+        tile.isClickable = true; tile.isFocusable = true
+        tile.minimumHeight = dp(92)
+        tile.setPadding(dp(12), dp(12), dp(12), dp(12))
+        val ic = ImageView(this)
+        ic.setBackgroundResource(R.drawable.g_pink); ic.setPadding(dp(12), dp(12), dp(12), dp(12)); ic.setImageResource(R.drawable.ic_heart)
+        tile.addView(ic, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val tx = LinearLayout(this)
+        tx.orientation = LinearLayout.VERTICAL
+        val t1 = TextView(this); t1.text = "Hashtag"; t1.setTextColor(Color.WHITE); t1.textSize = 16f; t1.setTypeface(t1.typeface, android.graphics.Typeface.BOLD)
+        val t2 = TextView(this); t2.text = "və Lokasiya"; t2.setTextColor(Color.parseColor("#B4AACF")); t2.textSize = 11f
+        tx.addView(t1); tx.addView(t2)
+        tile.addView(tx, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.marginStart = dp(10) })
+        val ch = ImageView(this)
+        ch.setBackgroundResource(R.drawable.bg_chev); ch.setPadding(dp(4), dp(4), dp(4), dp(4)); ch.setImageResource(R.drawable.ic_chev)
+        tile.addView(ch, LinearLayout.LayoutParams(dp(24), dp(24)))
+        row.addView(tile, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.setMargins(dp(5), dp(5), dp(5), dp(5)) })
+        tile.setOnClickListener { showTab("tag") }
+
+        // bölmə
+        val dm = findViewById<View>(R.id.secDm)
+        val parent = dm.parent as ViewGroup
+        secTag = LinearLayout(this)
+        secTag.orientation = LinearLayout.VERTICAL
+        secTag.visibility = View.GONE
+        parent.addView(secTag, parent.indexOfChild(dm) + 1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val c1 = Card(this, secTag, 6)
+        c1.text("Nə axtaraq?", 13f, "#B79CFF")
+        c1.radio(listOf("tag" to "Hashtag", "loc" to "Lokasiya"), StoryStore.tgKind) { StoryStore.tgKind = it }
+        c1.field("Hashtag və ya lokasiya adı (məs: baku). Bir neçəsi vergüllə", StoryStore.tgText, { StoryStore.tgText = it })
+        c1.text("Hashtag: səhifəsi açılır və postları ardıcıl gəzilir. Lokasiya: axtarışda adı yazılır, \"Places\" bölməsindən ilk nəticə açılır.", 11f, "#8A8A99")
+
+        val c2 = Card(this, secTag, 8)
+        c2.text("Hər postda nə edək? (istədiyini seç, qalanını söndür)", 13f, "#B79CFF")
+        c2.check("Postu bəyən", { StoryStore.tgLike }, { StoryStore.tgLike = it })
+        c2.check("Şərh yaz (Ayarlar-dakı 5 şablondan)", { StoryStore.tgComment }, { StoryStore.tgComment = it })
+        c2.check("Post sahibinin storisinə bax və bəyən", { StoryStore.tgStory }, { StoryStore.tgStory = it })
+        c2.check("Post sahibini follow et", { StoryStore.tgFollow }, { StoryStore.tgFollow = it })
+        c2.check("Postu bəyənənləri follow et", { StoryStore.tgFlLikers }, { StoryStore.tgFlLikers = it })
+        c2.check("Postə şərh yazanları follow et", { StoryStore.tgFlComm }, { StoryStore.tgFlComm = it })
+        c2.single("Hər hashtag/lokasiya üçün neçə post? (0 = bitənədək)", StoryStore.tgCount) { StoryStore.tgCount = it.coerceAtLeast(0) }
+        c2.single("Hər postdan neçə nəfər toplansın (bəyənən/şərh yazan)", StoryStore.tgPerPost) { StoryStore.tgPerPost = it.coerceIn(1, 100) }
+        c2.pair("Postlar arası gözləmə, saniyə (min / max)", StoryStore.tgMin, StoryStore.tgMax, { StoryStore.tgMin = it }, { StoryStore.tgMax = it })
+        c2.text("Follow və story mərhələləri bütün postlar keçildikdən sonra işləyir. Follow zamanı Follow tabındakı limit, gecikmə, ad və cins ayarları tətbiq olunur.", 11f, "#8A8A99")
+        c2.text("Daimi qaydalar: təsdiqlənmiş (mavi qalıq) hesablara, sponsorlu postlara və ərəb/fars/rus/erməni yazılı hesablara heç nə edilmir.", 11f, "#8A8A99")
+
+        val c3 = Card(this, secTag, 8)
+        tvTgStatus = c3.text("", 14f, "#FFFFFF", bold = true, top = 0)
+        tvTgStats = c3.text("", 12f, "#D0D0DC")
+        c3.buttons(
+            "START" to { tagStartPressed() },
+            "STOP" to { stopPressed() },
+            "Fasilə" to { service()?.pause() ?: toast("Xidmət işləmir") },
+            "Davam" to { service()?.resume() ?: toast("Xidmət işləmir") }
+        )
+        c3.buttons("Diaqnostika" to { exportDiag("tag", 12) })
+    }
+
+    private fun tagStartPressed() {
+        if (!accessibilityOn()) {
+            toast("Əvvəlcə Giriş xidmətini aktiv edin")
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        val s = service()
+        if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
+        if (Store.state == "paused") { s.resume(); return }
+        if (Store.state == "running") { toast("Artıq işləyir"); return }
+        if (StoryStore.tgText.isBlank()) { toast("Hashtag və ya lokasiya adı yazın"); return }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Başlasın?")
+            .setMessage("Seçilmiş əməliyyatlar ${StoryStore.tgKind.let { if (it == "tag") "hashtag" else "lokasiya" }} postlarında işləyəcək. Instagram çox sürətli və ya eyni hərəkətləri spam sayıb məhdudiyyət qoya bilər; sayı az, gözləməni uzun saxlayın.")
+            .setNegativeButton("Ləğv et", null)
+            .setPositiveButton("Başla") { _, _ ->
+                service()?.withAccount {
+                    val err = service()?.tagBot?.start()
+                    if (err != null) toast(err)
+                }
+            }
+            .show()
+    }
 
     /** Ayarlar: "Təbii gəzinti" paneli (hər şey tənzimlənir). */
     private fun bindBrowse() {
@@ -284,6 +409,7 @@ class MainActivity : Activity() {
         pair("Neçə stori izlənsin? (min / max)", Store.brStMin, Store.brStMax, { Store.brStMin = it }, { Store.brStMax = it })
         check("Lenti sürüşdür (post, video, reels)", { Store.brFeed }, { Store.brFeed = it })
         check("Storiləri və postları bəyən", { Store.brLike }, { Store.brLike = it })
+        check("Lentdə bəyənilən postlara şərh yaz (Şərh şablonlarından)", { Store.brComment }, { Store.brComment = it })
         pair("Lentdə neçə post/video bəyənilsin? (min / max)", Store.brLkMin, Store.brLkMax, { Store.brLkMin = it }, { Store.brLkMax = it })
         single("Bəyənmə ehtimalı, faiz (0–100)", Store.brProb, { Store.brProb = it.coerceIn(0, 100) })
         check("Məni izləyənlərin storilərinə bax və bəyən", { Store.brFollowers }, { Store.brFollowers = it })
@@ -1039,6 +1165,10 @@ class MainActivity : Activity() {
                 "\nEkran: ${Recorder.screensNew}, toxunuş: ${Recorder.clicks}, DM ekranı: ${Recorder.dmScreens}, ölçü: ${Recorder.sizeKb} KB"
 
         // like
+        if (::tvTgStatus.isInitialized) {
+            tvTgStatus.text = if (Store.mode == "tag" || Store.state == "idle") st else "Başqa bölmə işləyir"
+            tvTgStats.text = "Post: ${StoryStore.tgPosts} · bəyənmə: ${StoryStore.tgLiked} · şərh: ${StoryStore.cmDone}/${StoryStore.cmDone + StoryStore.cmFail} · stori: ${StoryStore.tgStories} · toplanan ad: ${StoryStore.tgNames}"
+        }
         findViewById<TextView>(R.id.tvLStatus).text = if (Store.mode == "story" || Store.state == "idle") st else "Follow bölməsi işləyir"
         findViewById<TextView>(R.id.tvLUsers).text = "${StoryStore.lkUsers}\nİstifadəçi"
         findViewById<TextView>(R.id.tvLStories).text = "${StoryStore.lkStoryLiked}/${StoryStore.lkSeen}\nStori bəy./bax."
@@ -1138,6 +1268,12 @@ class MainActivity : Activity() {
                         "keçilən=${Store.profiles.count { it.status == Store.SKIP }}, cins=${Store.gender}, " +
                         "açıq=${Store.allowOpen}, qapalı=${Store.allowPrivate}"
                     writeTo(uri, DiagLog.report("follow", Store.statusText, sum))
+                    toast("Diaqnostika faylı saxlanıldı")
+                }
+                12 -> {
+                    val sum = "növ=${StoryStore.tgKind}, mətn=${StoryStore.tgText}, post=${StoryStore.tgPosts}, bəyənmə=${StoryStore.tgLiked}, " +
+                        "şərh=${StoryStore.cmDone}/${StoryStore.cmFail}, stori=${StoryStore.tgStories}, toplanan ad=${StoryStore.tgNames}"
+                    writeTo(uri, DiagLog.report("tag", Store.statusText, sum))
                     toast("Diaqnostika faylı saxlanıldı")
                 }
                 11 -> {

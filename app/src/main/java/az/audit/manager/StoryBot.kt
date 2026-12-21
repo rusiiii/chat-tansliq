@@ -570,7 +570,8 @@ class StoryBot(private val svc: FollowService) {
                     if (x == n) return@any false
                     val b = Rect(); x.getBoundsInScreen(b)
                     Math.abs(b.centerY() - r.centerY()) < 230 &&
-                        (Rules.hasBlockedScript(x.text?.toString()) || Rules.hasBlockedScript(x.contentDescription?.toString()))
+                        (Rules.hasBlockedScript(x.text?.toString()) || Rules.hasBlockedScript(x.contentDescription?.toString()) ||
+                            Rules.isVerifiedLabel(x.text?.toString()) || Rules.isVerifiedLabel(x.contentDescription?.toString()))
                 }
                 if (rowBlocked) { log("qadağan olunmuş yazı, şərh keçildi: @$who"); continue }
                 StoryStore.commentLikesTried++
@@ -580,21 +581,34 @@ class StoryBot(private val svc: FollowService) {
                 Store.statusText = "Şərhlər bəyənilir: ${StoryStore.commentLikesOk}/${StoryStore.commentLikesMax}"
                 Store.version++
                 val gap = randomDelayMs()
+                val before = d
+                fun rowLike(rt: AccessibilityNodeInfo): AccessibilityNodeInfo? = Screen.ordered(rt).firstOrNull {
+                    val dd = Screen.norm(it.contentDescription)
+                    if (!(dd.contains("like comment") || dd.contains("unlike comment") || dd.startsWith("liked"))) false
+                    else { val b = Rect(); it.getBoundsInScreen(b); Math.abs(b.centerY() - y) < 200 }
+                }
                 fun liked(): Boolean {
                     val rt = svc.rootInActiveWindow ?: return false
-                    return Screen.ordered(rt).any {
-                        val dd = Screen.norm(it.contentDescription)
-                        if (!(dd.contains("unlike comment") || dd.startsWith("liked"))) false
-                        else { val b = Rect(); it.getBoundsInScreen(b); Math.abs(b.centerY() - y) < 200 }
-                    }
+                    val dd = Screen.norm(rowLike(rt)?.contentDescription)
+                    if (dd.contains("unlike comment") || dd.startsWith("liked")) return true
+                    // Yeni Instagram: bəyənmədən sonra "N likes. Double tap to like comment…" və ya "Tap to like comment" itir
+                    return dd.isNotEmpty() && dd != before
                 }
                 later(2200) {
                     if (liked()) {
-                        StoryStore.commentLikesOk++; StoryStore.version++
+                        StoryStore.commentLikesOk++; StoryStore.version++; cmLikeFails = 0
                         later(gap) { collectComments(scrolls, 0) }
                     } else later(2200) {
-                        if (liked()) { StoryStore.commentLikesOk++; StoryStore.version++ }
-                        else actionFail("Şərh bəyənməsi təsdiqlənmədi (@$who)", svc.rootInActiveWindow, "comment-like-fail")
+                        if (liked()) { StoryStore.commentLikesOk++; StoryStore.version++; cmLikeFails = 0 }
+                        else {
+                            actionFail("Şərh bəyənməsi təsdiqlənmədi (@$who)", svc.rootInActiveWindow, "comment-like-fail")
+                            cmLikeFails++
+                            if (cmLikeFails >= 4) {
+                                // Instagram bəyənmələri qəbul etmir (limit): əbəs yerə davam etmirik
+                                log("ardıcıl 4 şərh bəyənməsi alınmadı, şərh bəyənməsi dayandırıldı (Instagram limiti ola bilər)")
+                                StoryStore.commentLikesTried = StoryStore.commentLikesMax
+                            }
+                        }
                         later(gap) { collectComments(scrolls, 0) }
                     }
                 }
@@ -806,12 +820,24 @@ class StoryBot(private val svc: FollowService) {
                 later(1200) { afterUser() }
                 return
             }
+            if (Rules.verifiedAbove(root, (svc.resources.displayMetrics.heightPixels * 0.22).toInt())) {
+                log("@$current: təsdiqlənmiş hesab, keçilir")
+                svc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                if (current != null) finalizeUser(StoryStore.SKIP, "Təsdiqlənmiş hesab")
+                later(1200) { afterUser() }
+                return
+            }
             act(); return
         }
         if (root != null && isProfileScreen(root)) {
             if (blockedScreen(root, 0.40)) {
                 log("@$current: qadağan olunmuş yazı, keçilir")
                 if (current != null) finalizeUser(StoryStore.SKIP, "Qadağan olunmuş yazı")
+                afterUser(); return
+            }
+            if (Rules.verifiedAbove(root, (svc.resources.displayMetrics.heightPixels * 0.45).toInt())) {
+                log("@$current: təsdiqlənmiş hesab, keçilir")
+                if (current != null) finalizeUser(StoryStore.SKIP, "Təsdiqlənmiş hesab")
                 afterUser(); return
             }
             val priv = isPrivateScreen(root)
@@ -917,19 +943,32 @@ class StoryBot(private val svc: FollowService) {
         val r = Rect()
         var headerGap = Int.MAX_VALUE
         var header: String? = null
+        var headerTop = Int.MIN_VALUE
         for (n in Screen.ordered(root)) {
             val d = n.contentDescription?.toString() ?: continue
             val t = n.text?.toString()
             n.getBoundsInScreen(r)
             if (d.contains(" posted ") && r.bottom <= hr.top) {
                 val gap = hr.top - r.bottom
-                if (gap < headerGap) { headerGap = gap; header = d }
+                if (gap < headerGap) { headerGap = gap; header = d; headerTop = r.top }
             }
             if (n.className?.toString()?.endsWith("IgTextLayoutView") == true && r.top >= hr.bottom - 20 && r.top <= hr.bottom + 450) {
                 if (Rules.hasBlockedScript(t) || Rules.hasBlockedScript(d)) return true
             }
         }
-        return Rules.hasBlockedScript(header)
+        if (Rules.hasBlockedScript(header)) return true
+        // daimi qayda: təsdiqlənmiş (mavi qalıq) hesab və sponsorlu/reklam post
+        for (n in Screen.ordered(root)) {
+            val t = n.text?.toString(); val d = n.contentDescription?.toString()
+            n.getBoundsInScreen(r)
+            if (r.width() <= 0) continue
+            if (headerTop != Int.MIN_VALUE && Math.abs(r.top - headerTop) < 220 &&
+                (Rules.isVerifiedLabel(t) || Rules.isVerifiedLabel(d))) { log("təsdiqlənmiş hesab, post keçildi"); return true }
+            if ((Rules.isSponsoredLabel(t) || Rules.isSponsoredLabel(d)) && r.top >= hr.top - 1700 && r.top <= hr.bottom + 250) {
+                log("sponsorlu post keçildi"); return true
+            }
+        }
+        return false
     }
 
     private fun feedLoop(scrolls: Int, stall: Int) {
@@ -991,7 +1030,7 @@ class StoryBot(private val svc: FollowService) {
             StoryStore.lkPostLiked++; StoryStore.lkUsers++
             StoryStore.version++
             log("post bəyənildi ($feedLiked): $key")
-            later(randomDelayMs()) { feedLoop(scrolls, 0) }
+            commentOnOpenPost(y) { later(randomDelayMs()) { feedLoop(scrolls, 0) } }
             return
         }
         if (n < 2) { later(1500) { feedVerify(y, key, n + 1, retried, scrolls) }; return }
@@ -1057,6 +1096,10 @@ class StoryBot(private val svc: FollowService) {
             log("@$current: qadağan olunmuş yazı, keçilir")
             finishLikeUser(StoryStore.SKIP, "Qadağan olunmuş yazı"); return
         }
+        if (Rules.verifiedAbove(root, (svc.resources.displayMetrics.heightPixels * 0.45).toInt())) {
+            log("@$current: təsdiqlənmiş hesab, keçilir")
+            finishLikeUser(StoryStore.SKIP, "Təsdiqlənmiş hesab"); return
+        }
         if (isPrivateScreen(root)) {
             finishLikeUser(StoryStore.SKIP, "Gizli hesab"); return
         }
@@ -1088,6 +1131,21 @@ class StoryBot(private val svc: FollowService) {
         if (r.centerY() > hh * 0.93f) { svc.swipeFrac(0.72f, 0.5f, 400); later(1500) { likePostStep(tries + 1) }; return }
         if (tries % 2 == 0) svc.tapAt(tile) else svc.clickNode(tile)
         later(3500) { postLikeFind(0) }
+    }
+
+    /** Bəyənilmiş postun altına (seçilibsə) şərh yazır; [y] verilərsə lentdəki həmin sətir. */
+    private fun commentOnOpenPost(y: Int = -1, next: () -> Unit) {
+        if (!running() || !StoryStore.commentPosts || StoryStore.cmList().isEmpty()) { next(); return }
+        val root = svc.rootInActiveWindow
+        if (root == null) { next(); return }
+        val r = Rect()
+        val anchor = Screen.ordered(root).firstOrNull {
+            val d = Screen.norm(it.contentDescription)
+            if (d != "unlike" && d != "liked") false
+            else { it.getBoundsInScreen(r); y < 0 || Math.abs(r.centerY() - y) < 260 }
+        }
+        val btn = svc.commentWriter.commentButtonNear(root, anchor)
+        svc.commentWriter.write(btn) { ok -> log(if (ok) "şərh yazıldı" else "şərh yazılmadı"); later(900) { next() } }
     }
 
     private fun postHeart(root: AccessibilityNodeInfo): Pair<AccessibilityNodeInfo?, Boolean> {
@@ -1135,7 +1193,7 @@ class StoryBot(private val svc: FollowService) {
             StoryStore.lkPostLiked++
             StoryStore.version++
             log("@$current: post bəyənildi")
-            finishLikeUser(StoryStore.DONE, "$postNote; post bəyənildi"); return
+            commentOnOpenPost { finishLikeUser(StoryStore.DONE, "$postNote; post bəyənildi") }; return
         }
         if (n < 2) { later(1500) { postLikeVerify(n + 1, retried) }; return }
         if (!retried) {
@@ -1156,12 +1214,12 @@ class StoryBot(private val svc: FollowService) {
     /** Tək istifadəçi üçün stori baxışı + post bəyənməsi (LIKE tabının mexanizmi, seçimlər müvəqqəti). */
     fun engageUser(
         name: String, stories: Boolean, photo: Boolean, video: Boolean, reel: Boolean,
-        likeStory: Boolean = true, watch: Int = 0, cb: () -> Unit
+        likeStory: Boolean = true, watch: Int = 0, comment: Boolean = false, cb: () -> Unit
     ) {
         engageCb = cb
         engPrevMode = Store.mode
         StoryStore.engStories = stories; StoryStore.engPhoto = photo; StoryStore.engVideo = video; StoryStore.engReel = reel
-        StoryStore.engLikeStory = likeStory; StoryStore.engWatch = watch
+        StoryStore.engLikeStory = likeStory; StoryStore.engWatch = watch; StoryStore.engComment = comment
         StoryStore.eng = true
         StoryStore.likeMode = true
         queue = arrayListOf(name)
@@ -1183,7 +1241,7 @@ class StoryBot(private val svc: FollowService) {
         engageCb = null
         StoryStore.eng = false
         StoryStore.likeMode = false
-        StoryStore.engLikeStory = true; StoryStore.engWatch = 0
+        StoryStore.engLikeStory = true; StoryStore.engWatch = 0; StoryStore.engComment = false
         Store.mode = engPrevMode
         cb()
     }
@@ -1280,6 +1338,15 @@ class StoryBot(private val svc: FollowService) {
             advance()
             return
         }
+        if (Rules.verifiedAbove(root, (svc.resources.displayMetrics.heightPixels * 0.22).toInt())) {
+            log("təsdiqlənmiş hesab, stori keçildi")
+            if (single) {
+                exitViewer()
+                if (current != null) finalizeUser(StoryStore.SKIP, "Təsdiqlənmiş hesab")
+                later(1200) { afterUser() }
+            } else advance()
+            return
+        }
         likeStep { commentStep { watchStep { advance() } } }
     }
 
@@ -1335,6 +1402,7 @@ class StoryBot(private val svc: FollowService) {
     }
 
     private var likeAttempt = 0
+    private var cmLikeFails = 0
 
     private fun likeStep(next: () -> Unit) {
         if (!running()) return
@@ -1348,6 +1416,7 @@ class StoryBot(private val svc: FollowService) {
             next()
             return
         }
+        if (heart == null && !inViewer(root)) { log("stori bitib, like yoxlanmadı"); next(); return }
         if (heart == null) {
             actionFail("Ürək (like) düyməsi tapılmadı", root, "like-fail")
             likedUser = StoryStore.likesPer
@@ -1386,6 +1455,7 @@ class StoryBot(private val svc: FollowService) {
             return
         }
         likedUser++
+        if (!ok && root != null && !inViewer(root)) { log("stori bitib, like yoxlanmadı"); next(); return }
         // Düymə adı dəyişməyibsə də (bəzi versiyalarda), ürək artıq yoxdursa say
         if (ok) {
             StoryStore.bump(current, "like")

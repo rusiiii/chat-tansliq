@@ -20,6 +20,7 @@ object Notifier {
 
     private fun title(): String = when {
         StoryStore.smActive || Store.mode == "send" -> "Mesaj göndər"
+        Store.mode == "tag" -> "Hashtag / Lokasiya"
         Store.mode == "story" -> if (StoryStore.likeMode) "Like" else "Story izlə"
         Store.mode == "unfollow" -> "Unfollow"
         Store.mode == "dm" -> "Mesaj sil"

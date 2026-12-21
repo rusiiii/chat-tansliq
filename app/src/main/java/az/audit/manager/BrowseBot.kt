@@ -250,14 +250,29 @@ class BrowseBot(private val svc: FollowService) {
         if (likesLeft > 0 && Math.random() * 100 < Store.brProb) {
             val heart = feedHeart(root)
             if (heart != null) {
+                val hr = Rect(); heart.getBoundsInScreen(hr)
+                val y = hr.centerY()
                 svc.tapAt(heart)
                 likesLeft--; likedTotal++
                 status("Gəzinti: lentdə bəyənmə")
-                later(1800L + rnd(0, 1200)) { feedScroll(scrolls) }
+                later(1800L + rnd(0, 1200)) { feedComment(y) { feedScroll(scrolls) } }
                 return
             }
         }
         feedScroll(scrolls)
+    }
+
+    private fun feedComment(y: Int, next: () -> Unit) {
+        if (!Store.brComment || StoryStore.cmList().isEmpty()) { next(); return }
+        val root = svc.rootInActiveWindow
+        if (root == null) { next(); return }
+        val r = Rect()
+        val anchor = Screen.ordered(root).firstOrNull {
+            val d = Screen.norm(it.contentDescription)
+            if (d != "unlike" && d != "liked") false else { it.getBoundsInScreen(r); Math.abs(r.centerY() - y) < 260 }
+        }
+        val btn = svc.commentWriter.commentButtonNear(root, anchor)
+        svc.commentWriter.write(btn) { ok -> log(if (ok) "şərh yazıldı" else "şərh yazılmadı"); later(900) { next() } }
     }
 
     private fun feedScroll(scrolls: Int) {
