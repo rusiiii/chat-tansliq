@@ -100,6 +100,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         Store.init(this)
         StoryStore.init(this)
+        EngageStore.init(this)
         Requests.init(this)
         Accounts.init(this)
         setContentView(R.layout.activity_main)
@@ -138,13 +139,14 @@ class MainActivity : Activity() {
         bindComments()
         bindBrowse()
         bindTag()
+        bindEngage()
         bindShell()
         showTab("home")
     }
 
     private val featureTitles = mapOf(
         "follow" to "Follow", "story" to "Story izlə", "like" to "Like",
-        "rec" to "Qeyd", "unf" to "Unfollow", "dm" to "Mesaj", "tag" to "Hashtag",
+        "rec" to "Qeyd", "unf" to "Unfollow", "dm" to "Mesaj", "tag" to "Hashtag", "act" to "Etkileşim",
         "report" to "Hesabat", "settings" to "Ayarlar"
     )
 
@@ -209,6 +211,7 @@ class MainActivity : Activity() {
         secUnf.visibility = if (t == "unf") View.VISIBLE else View.GONE
         secDm.visibility = if (t == "dm") View.VISIBLE else View.GONE
         if (::secTag.isInitialized) secTag.visibility = if (t == "tag") View.VISIBLE else View.GONE
+        if (::secEng.isInitialized) secEng.visibility = if (t == "act") View.VISIBLE else View.GONE
         tabDm.setBackgroundResource(if (t == "dm") R.drawable.bg_purple else R.drawable.bg_card)
         tabUnf.setBackgroundResource(if (t == "unf") R.drawable.bg_purple else R.drawable.bg_card)
         tabRec.setBackgroundResource(if (t == "rec") R.drawable.bg_purple else R.drawable.bg_card)
@@ -221,6 +224,8 @@ class MainActivity : Activity() {
     private var accShownVersion = -1
 
     private lateinit var secTag: LinearLayout
+    private lateinit var secEng: LinearLayout
+    private var engUi: EngageUi? = null
     private lateinit var tvTgStatus: TextView
     private lateinit var tvTgStats: TextView
 
@@ -330,6 +335,84 @@ class MainActivity : Activity() {
             "Davam" to { service()?.resume() ?: toast("Xidmət işləmir") }
         )
         c3.buttons("Diaqnostika" to { exportDiag("tag", 12) })
+    }
+
+    /** Yeni tab: Etkileşim (seans idarəçisi). Bütün məzmun EngageUi komponentindədir. */
+    private fun bindEngage() {
+        val tileSet = findViewById<View>(R.id.tileSet)
+        val row = tileSet.parent as LinearLayout
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        val rowHost = row.parent as ViewGroup
+        val newRow = LinearLayout(this)
+        newRow.orientation = LinearLayout.HORIZONTAL
+        val tile = LinearLayout(this)
+        tile.orientation = LinearLayout.HORIZONTAL
+        tile.gravity = android.view.Gravity.CENTER_VERTICAL
+        tile.setBackgroundResource(R.drawable.bg_tile)
+        tile.isClickable = true; tile.isFocusable = true
+        tile.minimumHeight = dp(92)
+        tile.setPadding(dp(12), dp(12), dp(12), dp(12))
+        val ic = ImageView(this)
+        ic.setBackgroundResource(R.drawable.g_teal); ic.setPadding(dp(12), dp(12), dp(12), dp(12)); ic.setImageResource(R.drawable.ic_robot)
+        tile.addView(ic, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val tx = LinearLayout(this)
+        tx.orientation = LinearLayout.VERTICAL
+        val t1 = TextView(this); t1.text = "Etkileşim"; t1.setTextColor(Color.WHITE); t1.textSize = 16f; t1.setTypeface(t1.typeface, android.graphics.Typeface.BOLD)
+        val t2 = TextView(this); t2.text = "avtomatik seans"; t2.setTextColor(Color.parseColor("#B4AACF")); t2.textSize = 11f
+        tx.addView(t1); tx.addView(t2)
+        tile.addView(tx, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.marginStart = dp(10) })
+        val ch = ImageView(this)
+        ch.setBackgroundResource(R.drawable.bg_chev); ch.setPadding(dp(4), dp(4), dp(4), dp(4)); ch.setImageResource(R.drawable.ic_chev)
+        tile.addView(ch, LinearLayout.LayoutParams(dp(24), dp(24)))
+        newRow.addView(tile, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.setMargins(dp(5), dp(5), dp(5), dp(5)) })
+        newRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        rowHost.addView(newRow, rowHost.indexOfChild(row) + 1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        tile.setOnClickListener { showTab("act") }
+
+        val dm = findViewById<View>(R.id.secDm)
+        val parent = dm.parent as ViewGroup
+        secEng = LinearLayout(this)
+        secEng.orientation = LinearLayout.VERTICAL
+        secEng.visibility = View.GONE
+        parent.addView(secEng, parent.indexOfChild(dm) + 1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        engUi = EngageUi(this, secEng,
+            onStart = { resume, once -> engStart(resume, once) },
+            onStop = { stopPressed() },
+            onPause = { service()?.pause() ?: toast("Xidmət işləmir") },
+            onResume = { service()?.resume() ?: toast("Xidmət işləmir") },
+            onDiag = { exportDiag("etkilesim", 13) }
+        )
+        engUi?.build()
+    }
+
+    private fun engStart(resume: Boolean, once: String?) {
+        if (!accessibilityOn()) {
+            toast("Əvvəlcə Giriş xidmətini aktiv edin")
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        val s = service()
+        if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
+        if (Store.state == "paused" && Store.mode == "act") { s.resume(); return }
+        if (Store.state != "idle") { toast("Artıq işləyir. Əvvəlcə STOP basın"); return }
+        if (resume && !(EngageStore.resumable && EngageStore.endAt > System.currentTimeMillis())) {
+            toast("Davam etdiriləcək yarımçıq seans yoxdur"); return
+        }
+        val msg = if (once != null) "Seçilmiş fəaliyyət bir dəfə sınaqdan keçiriləcək."
+        else if (resume) "Yarımçıq seans qalan vaxtla davam edəcək."
+        else "Seans ${EngageStore.sessMin} dəqiqə işləyəcək, vaxt bitəndə özü dayanacaq. Telefon açıq qalmalı və Instagram ana ekranda olmalıdır. Instagram eyni hərəkətləri spam saya bilər; limitləri aşağı saxlayın."
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Başlasın?")
+            .setMessage(msg)
+            .setNegativeButton("Ləğv et", null)
+            .setPositiveButton("Başla") { _, _ ->
+                service()?.withAccount {
+                    val err = service()?.engageBot?.start(resume, once)
+                    if (err != null) toast(err)
+                }
+            }
+            .show()
     }
 
     private fun tagStartPressed() {
@@ -1179,6 +1262,7 @@ class MainActivity : Activity() {
                 "\nEkran: ${Recorder.screensNew}, toxunuş: ${Recorder.clicks}, DM ekranı: ${Recorder.dmScreens}, ölçü: ${Recorder.sizeKb} KB"
 
         // like
+        engUi?.refresh()
         if (::tvTgStatus.isInitialized) {
             tvTgStatus.text = if (Store.mode == "tag" || Store.state == "idle") st else "Başqa bölmə işləyir"
             tvTgStats.text = "Post: ${StoryStore.tgPosts} · bəyənmə: ${StoryStore.tgLiked} · şərh: ${StoryStore.cmDone}/${StoryStore.cmDone + StoryStore.cmFail} · sahib stori: ${StoryStore.tgStories} · şərh bəyənmə: ${StoryStore.tgCmLiked} · toplanan ad: ${StoryStore.tgNames} · adamla iş: ${StoryStore.tgPeopleDone}"
@@ -1282,6 +1366,15 @@ class MainActivity : Activity() {
                         "keçilən=${Store.profiles.count { it.status == Store.SKIP }}, cins=${Store.gender}, " +
                         "açıq=${Store.allowOpen}, qapalı=${Store.allowPrivate}"
                     writeTo(uri, DiagLog.report("follow", Store.statusText, sum))
+                    toast("Diaqnostika faylı saxlanıldı")
+                }
+                13 -> {
+                    val sum = "seans=${EngageStore.sessMin} dəq, fəaliyyət=${EngageStore.sActs}, bəyənmə=${EngageStore.sLikes}, şərh=${EngageStore.sCm}, " +
+                        "follow=${EngageStore.sFol}, stori=${EngageStore.sSt}, link=${EngageStore.sLinks}, adam=${EngageStore.sPeople}, xəta=${EngageStore.sFails}, " +
+                        "növbə: adam=${EngageStore.poolSize()} follow=${EngageStore.folSize()} link=${EngageStore.linksLeft()}"
+                    writeTo(uri, DiagLog.report("act", Store.statusText, sum) +
+                        "\n\n######## STORİ bölməsinin jurnalı (adamlarla iş) ########\n" + DiagLog.report("story", "", "") +
+                        "\n\n######## FOLLOW bölməsinin jurnalı ########\n" + DiagLog.report("follow", "", ""))
                     toast("Diaqnostika faylı saxlanıldı")
                 }
                 12 -> {

@@ -15,7 +15,7 @@ import android.view.accessibility.AccessibilityNodeInfo
  */
 class TagBot(private val svc: FollowService) {
 
-    private val sec = "tag"
+    private var sec = "tag"
     private val st get() = svc.storyBot
     private var items: List<String> = emptyList()
     private var idx = 0
@@ -29,9 +29,31 @@ class TagBot(private val svc: FollowService) {
     private val countRe = Regex("^[\\d.,]+\\s?[kKmM]?$")
     private var cmLikeFails = 0
 
+    /** Bir postda nə ediləcək (Hashtag tabı və Etkileşim modulu eyni kodu işlədir). */
+    class PostOpts(
+        val like: Boolean, val comment: Boolean, val likers: Boolean, val commenters: Boolean,
+        val cmLike: Boolean, val cmLikes: Int, val perPost: Int
+    )
+
+    class LinkResult {
+        @Volatile var liked = false
+        @Volatile var commented = false
+        @Volatile var cmLiked = 0
+        @Volatile var owner: String? = null
+        @Volatile var note = ""
+        val names = ArrayList<String>()
+    }
+
+    private fun tagOpts() = PostOpts(
+        StoryStore.tgLike, StoryStore.tgComment, StoryStore.tgFlLikers, StoryStore.tgFlComm,
+        StoryStore.tgCmLike, StoryStore.tgCmLikes, StoryStore.tgPerPost
+    )
+    private var o: PostOpts = tagOpts()
+    private var sink: MutableSet<String> = people
+
     private class Cur(val heart: AccessibilityNodeInfo, val reels: Boolean, val owner: String?, val key: String, val media: String)
 
-    private fun running() = Store.state == "running" && Store.mode == "tag"
+    private fun running() = Store.state == "running" && (Store.mode == "tag" || Store.mode == "act")
     private fun log(m: String) = DiagLog.log(sec, m)
     private fun status(s: String) { Store.statusText = s; Store.version++ }
     private fun hh() = svc.resources.displayMetrics.heightPixels
@@ -53,6 +75,9 @@ class TagBot(private val svc: FollowService) {
         if (root != null) { DiagLog.setNamed(sec, name, Screen.dump(root)); DiagLog.setDump(sec, Screen.dump(root)) }
     }
 
+    private fun isHeartDesc(d: String) = d == "like" || d == "liked" || d == "unlike" || d == "beğen" || d == "beğenildi" || d == "beğenmekten vazgeç"
+    private fun isUnliked(d: String) = d == "like" || d == "beğen"
+
     private fun personActions() = StoryStore.tgPFollow || StoryStore.tgPStory || StoryStore.tgPPost || StoryStore.tgPMsg
 
     // ---------- başlatma ----------
@@ -68,6 +93,7 @@ class TagBot(private val svc: FollowService) {
             return "Şərh üçün Ayarlar-da ən azı bir şablon yazın"
         }
         if (StoryStore.tgPMsg && StoryStore.smMessages().isEmpty()) return "Mesaj üçün MESAJ tabında mətn yazın"
+        sec = "tag"; sink = people; o = tagOpts()
         idx = 0; postsDone = 0; cmLikeFails = 0
         keys.clear(); owners.clear(); people.clear()
         StoryStore.tgPosts = 0; StoryStore.tgLiked = 0; StoryStore.tgStories = 0; StoryStore.tgNames = 0
@@ -147,7 +173,7 @@ class TagBot(private val svc: FollowService) {
         val r = Rect()
         return Screen.ordered(root).filter {
             val d = Screen.norm(it.contentDescription)
-            (d == "like" || d == "liked" || d == "unlike") && it.isVisibleToUser
+            isHeartDesc(d) && it.isVisibleToUser
         }.filter {
             it.getBoundsInScreen(r)
             r.width() >= 30 && r.height() >= 30 && r.centerY() > hh() * 0.16 && r.centerY() < hh() * 0.88
@@ -178,7 +204,7 @@ class TagBot(private val svc: FollowService) {
         // Reels görünüşü: ürək sağ sütundadır
         val rail = all.firstOrNull { n ->
             val d = Screen.norm(n.contentDescription)
-            if (!(d == "like" || d == "liked" || d == "unlike") || !n.isVisibleToUser) false
+            if (!isHeartDesc(d) || !n.isVisibleToUser) false
             else { n.getBoundsInScreen(r); r.width() >= 30 && r.height() >= 30 && r.centerX() > w * 0.78 && r.centerY() > hh() * 0.16 && r.centerY() < hh() * 0.9 }
         }
         if (rail != null) {
@@ -265,17 +291,17 @@ class TagBot(private val svc: FollowService) {
             later(delayMs()) { swipeNext(n, 0, cur.reels) }
         }
         fun collect() {
-            if (!StoryStore.tgFlLikers && !StoryStore.tgFlComm && !StoryStore.tgCmLike) { finishPost(); return }
+            if (!o.likers && !o.commenters && !o.cmLike) { finishPost(); return }
             collectNames(cur, owner) { finishPost() }
         }
         fun comment() {
-            if (!StoryStore.tgComment) { collect(); return }
+            if (!o.comment) { collect(); return }
             val rt = svc.rootInActiveWindow
             if (rt == null) { collect(); return }
             val btn = commentBtn(rt, cur.heart, cur.reels)
             svc.commentWriter.write(btn) { ok -> log(if (ok) "şərh yazıldı" else "şərh yazılmadı"); later(1000) { collect() } }
         }
-        if (StoryStore.tgLike && Screen.norm(cur.heart.contentDescription) == "like") {
+        if (o.like && isUnliked(Screen.norm(cur.heart.contentDescription))) {
             svc.tapAt(cur.heart)
             StoryStore.tgLiked++
             later(1900) { comment() }
@@ -290,7 +316,7 @@ class TagBot(private val svc: FollowService) {
         var bestDy = Int.MAX_VALUE
         for (n in Screen.ordered(root)) {
             val d = Screen.norm(n.contentDescription)
-            if (d != "comment" && d != "şərh" && d != "şərh yaz") continue
+            if (d != "comment" && d != "şərh" && d != "şərh yaz" && d != "yorum") continue
             n.getBoundsInScreen(r)
             if (r.width() <= 0 || r.height() <= 0) continue
             if (reels) {
@@ -333,8 +359,8 @@ class TagBot(private val svc: FollowService) {
 
     // ---------- bəyənənləri / şərh yazanları topla, şərhləri bəyən ----------
     private fun addPerson(nm: String, owner: String?): Boolean {
-        if (nm == owner || Rules.hasBlockedScript(nm) || people.size >= 5000) return false
-        return people.add(nm)
+        if (nm == owner || Rules.hasBlockedScript(nm) || sink.size >= 5000) return false
+        return sink.add(nm)
     }
 
     private fun collectNames(cur: Cur, owner: String?, done: () -> Unit) {
@@ -353,7 +379,7 @@ class TagBot(private val svc: FollowService) {
                 for (nm in u.all) if (addPerson(nm, owner)) added++
                 StoryStore.tgNames = people.size
                 if (scrolls == 0) dump(root, "tag-beyenen-siyahi")
-                if (added < StoryStore.tgPerPost && scrolls < 4 && u.all.isNotEmpty()) {
+                if (added < o.perPost && scrolls < 4 && u.all.isNotEmpty()) {
                     scrolls++
                     svc.swipeFrac(0.75f, 0.42f, 450)
                     later(2000) { step() }
@@ -373,15 +399,16 @@ class TagBot(private val svc: FollowService) {
             var added = 0
             var liked = 0
             val likedKeys = HashSet<String>()
-            val wantNames = StoryStore.tgFlComm
+            val wantNames = o.commenters
             var stepRef: () -> Unit = {}
             fun likeOne(root: AccessibilityNodeInfo): Boolean {
-                if (!StoryStore.tgCmLike || liked >= StoryStore.tgCmLikes || cmLikeFails >= 4) return false
+                if (!o.cmLike || liked >= o.cmLikes || cmLikeFails >= 4) return false
                 val avs = Screen.commentAvatars(root, hh())
                 val r = Rect()
                 for (n in Screen.ordered(root)) {
                     val d = Screen.norm(n.contentDescription)
-                    if (!d.contains("like comment") || d.contains("unlike")) continue
+                    val isLikeBtn = (d.contains("like comment") && !d.contains("unlike")) || (d.contains("yorumu beğenmek için dokun") && !d.contains("vazgeç"))
+                    if (!isLikeBtn) continue
                     n.getBoundsInScreen(r)
                     if (r.width() <= 0 || r.height() < 30 || r.centerY() < hh() * 0.16 || r.centerY() > hh() * 0.80) continue
                     val near = avs.minByOrNull { Math.abs(it.second - r.centerY()) }
@@ -399,15 +426,15 @@ class TagBot(private val svc: FollowService) {
                     if (rowBlocked || (who != "?" && Rules.hasBlockedScript(who))) { log("şərh keçildi (qadağa qaydası): @$who"); continue }
                     svc.tapAt(n)
                     liked++
-                    log("şərh bəyənilir: @$who ($liked/${StoryStore.tgCmLikes})")
+                    log("şərh bəyənilir: @$who ($liked/${o.cmLikes})")
                     later(2000) {
                         val rt = svc.rootInActiveWindow
                         var ok = false
                         if (rt != null) for (x in Screen.ordered(rt)) {
                             val dd = Screen.norm(x.contentDescription)
-                            if (!dd.contains("comment")) continue
+                            if (!dd.contains("comment") && !dd.contains("yorum")) continue
                             val b = Rect(); x.getBoundsInScreen(b)
-                            if (Math.abs(b.centerY() - y) < 200 && (dd.contains("unlike comment") || dd.startsWith("liked"))) ok = true
+                            if (Math.abs(b.centerY() - y) < 200 && (dd.contains("unlike comment") || dd.startsWith("liked") || dd.contains("vazgeç"))) ok = true
                         }
                         if (ok) { StoryStore.tgCmLiked++; StoryStore.version++; cmLikeFails = 0 }
                         else { cmLikeFails++; if (cmLikeFails >= 4) log("ardıcıl 4 şərh bəyənməsi təsdiqlənmədi, şərh bəyənməsi dayandırıldı (Instagram limiti ola bilər)") }
@@ -443,8 +470,8 @@ class TagBot(private val svc: FollowService) {
                 if (wantNames) for (nm in u.all) if (addPerson(nm, owner)) added++
                 StoryStore.tgNames = people.size
                 if (likeOne(root)) return
-                val needMore = (wantNames && added < StoryStore.tgPerPost) ||
-                    (StoryStore.tgCmLike && liked < StoryStore.tgCmLikes && cmLikeFails < 4)
+                val needMore = (wantNames && added < o.perPost) ||
+                    (o.cmLike && liked < o.cmLikes && cmLikeFails < 4)
                 if (needMore && scrolls < 5 && u.all.isNotEmpty()) {
                     scrolls++
                     svc.swipeFrac(0.75f, 0.42f, 450)
@@ -462,12 +489,54 @@ class TagBot(private val svc: FollowService) {
             svc.tapAt(btn)
             later(2600) { step() }
         }
-        val wantComments = StoryStore.tgFlComm || StoryStore.tgCmLike
+        val wantComments = o.commenters || o.cmLike
         val afterLikers = { if (wantComments) readComments { later(500) { done() } } else done() }
-        if (StoryStore.tgFlLikers) readLikers { later(500) { afterLikers() } } else afterLikers()
+        if (o.likers) readLikers { later(500) { afterLikers() } } else afterLikers()
     }
 
     private var sheetPulled = false
+
+    /** Etkileşim modulu: bir post linkini açıb seçilmiş əməliyyatları edir. */
+    fun actOnLink(url: String, opts: PostOpts, done: (LinkResult) -> Unit) {
+        sec = "act"; o = opts; sink = LinkedHashSet(); cmLikeFails = 0
+        val res = LinkResult()
+        val cm0 = StoryStore.tgCmLiked
+        fun fin() {
+            res.names.addAll(sink)
+            res.cmLiked = StoryStore.tgCmLiked - cm0
+            done(res)
+        }
+        if (!svc.viewUri(url)) { res.note = "Instagram tətbiqi yoxdur"; fin(); return }
+        fun tryOpen(tries: Int) {
+            later(if (tries == 0) 7000L else 2500L) {
+                val root = svc.rootInActiveWindow
+                if (root == null) { if (tries < 3) tryOpen(tries + 1) else { res.note = "ekran oxunmur"; fin() }; return@later }
+                if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return@later }
+                val cur = detect(root)
+                if (cur == null) {
+                    if (tries < 3) tryOpen(tries + 1) else { dump(root, "link-post-yox"); res.note = "post tapılmadı"; fin() }
+                    return@later
+                }
+                res.owner = cur.owner
+                if (blocked(root, cur)) { res.note = "qadağa qaydası (təsdiqlənmiş/sponsorlu/yazı)"; fin(); return@later }
+                fun collect() {
+                    if (!o.likers && !o.commenters && !o.cmLike) { fin(); return }
+                    collectNames(cur, cur.owner) { fin() }
+                }
+                fun comment() {
+                    if (!o.comment) { collect(); return }
+                    val rt = svc.rootInActiveWindow
+                    if (rt == null) { collect(); return }
+                    svc.commentWriter.write(commentBtn(rt, cur.heart, cur.reels)) { ok -> res.commented = ok; later(1000) { collect() } }
+                }
+                if (o.like && isUnliked(Screen.norm(cur.heart.contentDescription))) {
+                    svc.tapAt(cur.heart); res.liked = true
+                    later(1900) { comment() }
+                } else comment()
+            }
+        }
+        tryOpen(0)
+    }
 
     // ---------- postlardan sonra: sahib storiləri, adamlarla iş, follow, mesaj ----------
     private fun afterPosts() {

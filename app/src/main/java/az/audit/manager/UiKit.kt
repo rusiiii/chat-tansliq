@@ -75,6 +75,18 @@ class Card(private val act: Activity, parent: ViewGroup, topDp: Int = 10, bg: In
         return e
     }
 
+    /** Çoxsətirli mətn sahəsi (məs. linklər). */
+    fun area(hint: String, value: String, set: (String) -> Unit, lines: Int = 4, top: Int = 6): EditText {
+        val e = EditText(act)
+        e.setText(value); e.hint = hint; e.isSingleLine = false; e.minLines = lines; e.gravity = android.view.Gravity.TOP
+        e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        style(e)
+        e.setPadding(dp(10), dp(8), dp(10), dp(8))
+        watch(e) { set(it) }
+        box.addView(e, LinearLayout.LayoutParams(mp, wc).also { it.topMargin = dp(top) })
+        return e
+    }
+
     private fun numBox(value: Int, hint: String, set: (Int) -> Unit): EditText {
         val e = EditText(act)
         e.setText(value.toString()); e.hint = hint; e.isSingleLine = true

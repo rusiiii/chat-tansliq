@@ -48,6 +48,7 @@ class FollowService : AccessibilityService() {
         super.onServiceConnected()
         Store.init(this)
         StoryStore.init(this)
+        EngageStore.init(this)
         Requests.init(this)
         Accounts.init(this)
         instance = this
@@ -72,6 +73,8 @@ class FollowService : AccessibilityService() {
     val browseBot: BrowseBot by lazy { BrowseBot(this) }
     val commentWriter: CommentWriter by lazy { CommentWriter(this) }
     val tagBot: TagBot by lazy { TagBot(this) }
+    private var engRef: EngageBot? = null
+    val engageBot: EngageBot get() = engRef ?: EngageBot(this).also { engRef = it }
 
     /** Verilmiş adları Follow mühərriki ilə follow edir (Hashtag/Lokasiya tabından keçid). */
     internal fun startFollowNames(names: List<String>) {
@@ -175,7 +178,7 @@ class FollowService : AccessibilityService() {
         return r
     }
 
-    internal fun secName() = if (StoryStore.smActive) "send" else when (Store.mode) { "story" -> "story"; "tag" -> "tag"; "unfollow" -> "unfollow"; "dm" -> "dm"; "withdraw" -> "withdraw"; "account" -> "account"; else -> "follow" }
+    internal fun secName() = if (StoryStore.smActive) "send" else when (Store.mode) { "story" -> "story"; "tag" -> "tag"; "act" -> "act"; "unfollow" -> "unfollow"; "dm" -> "dm"; "withdraw" -> "withdraw"; "account" -> "account"; else -> "follow" }
 
     fun startDm(): String? {
         if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
@@ -315,6 +318,7 @@ class FollowService : AccessibilityService() {
         browseBot.reset()
         chainStarter = null; chainLinks = emptyList()
         afterFinish = null
+        engRef?.halt()
         StoryStore.likeMode = false
         sendCb = null; StoryStore.smActive = false; StoryStore.eng = false
         h.removeCallbacksAndMessages(null)

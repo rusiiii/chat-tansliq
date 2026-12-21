@@ -12,7 +12,24 @@ import java.util.Locale
  * izləyicilərin storilərinə baxış), sonra əsas işə qayıdır.
  * Bütün say və müddətlər Ayarlar-dan tənzimlənir.
  */
+/** Bir gəzinti seansının ayarları (Ayarlar-dakı "Təbii gəzinti" və ya Etkileşim modulu verir). */
+class BrCfg(
+    var stories: Boolean, var feed: Boolean, var followers: Boolean, var like: Boolean, var comment: Boolean,
+    var durMin: Int, var durMax: Int, var frameMin: Int, var frameMax: Int, var stMin: Int, var stMax: Int,
+    var lkMin: Int, var lkMax: Int, var prob: Int, var folMin: Int, var folMax: Int
+)
+
 class BrowseBot(private val svc: FollowService) {
+
+    private fun storeCfg() = BrCfg(
+        Store.brStories, Store.brFeed, Store.brFollowers, Store.brLike, Store.brComment,
+        Store.brDurMin, Store.brDurMax, Store.brFrameMin, Store.brFrameMax, Store.brStMin, Store.brStMax,
+        Store.brLkMin, Store.brLkMax, Store.brProb, Store.brFolMin, Store.brFolMax
+    )
+    private var cfg: BrCfg = storeCfg()
+    @Volatile var lastLiked = 0
+    @Volatile var lastStories = 0
+    @Volatile var lastFollowers = 0
 
     private val st get() = svc.storyBot
     private var count = 0
@@ -62,19 +79,22 @@ class BrowseBot(private val svc: FollowService) {
     }
 
     // ---------- başlatma / bitirmə ----------
-    fun run(origin: String, done: () -> Unit) {
+    fun run(origin: String, done: () -> Unit) { cfg = storeCfg(); runCfg(origin, cfg, done) }
+
+    fun runCfg(origin: String, c: BrCfg, done: () -> Unit) {
+        cfg = c
         this.origin = origin
         this.done = done
         likedTotal = 0; storiesTotal = 0; followersTotal = 0
         seen.clear()
-        val lo = Store.brDurMin.coerceAtLeast(10)
-        val hi = maxOf(lo, Store.brDurMax)
+        val lo = cfg.durMin.coerceAtLeast(10)
+        val hi = maxOf(lo, cfg.durMax)
         val sec = rnd(lo, hi)
         deadline = now() + sec * 1000L
         phases = ArrayList()
-        if (Store.brStories) phases.add(P_STORIES)
-        if (Store.brFeed) phases.add(P_FEED)
-        if (Store.brFollowers && origin != "story") phases.add(P_FOLLOWERS)
+        if (cfg.stories) phases.add(P_STORIES)
+        if (cfg.feed) phases.add(P_FEED)
+        if (cfg.followers && origin != "story") phases.add(P_FOLLOWERS)
         phases.shuffle()
         log("başladı ($origin): ~$sec san, mərhələ=${phases.size}")
         if (phases.isEmpty()) { finishBrowse(); return }
@@ -85,6 +105,7 @@ class BrowseBot(private val svc: FollowService) {
     private fun finishBrowse() {
         val d = done
         done = {}
+        lastLiked = likedTotal; lastStories = storiesTotal; lastFollowers = followersTotal
         log("bitdi: stori=$storiesTotal bəyənmə=$likedTotal izləyici storisi=$followersTotal")
         status("Gəzinti bitdi, işə qayıdılır")
         later(1200) { d() }
@@ -146,7 +167,7 @@ class BrowseBot(private val svc: FollowService) {
     private var framesLeft = 0
 
     private fun storiesPhase() {
-        framesLeft = rnd(Store.brStMin, Store.brStMax)
+        framesLeft = rnd(cfg.stMin, cfg.stMax)
         status("Gəzinti: storilərə baxılır")
         val root = svc.rootInActiveWindow
         val ring = if (root != null) st.trayRing(root) else null
@@ -179,8 +200,8 @@ class BrowseBot(private val svc: FollowService) {
         if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
         storiesTotal++
         val blocked = blockedTop(root)
-        val wait = rnd(Store.brFrameMin.coerceAtLeast(1), Store.brFrameMax.coerceAtLeast(1)) * 1000L
-        val wantLike = Store.brLike && !blocked && Math.random() * 100 < Store.brProb
+        val wait = rnd(cfg.frameMin.coerceAtLeast(1), cfg.frameMax.coerceAtLeast(1)) * 1000L
+        val wantLike = cfg.like && !blocked && Math.random() * 100 < cfg.prob
         status("Gəzinti: stori ${viewed + 1}/$framesLeft")
         later(wait / 2) {
             if (wantLike) {
@@ -211,7 +232,7 @@ class BrowseBot(private val svc: FollowService) {
     private var likesLeft = 0
 
     private fun feedPhase() {
-        likesLeft = if (Store.brLike) rnd(Store.brLkMin, Store.brLkMax) else 0
+        likesLeft = if (cfg.like) rnd(cfg.lkMin, cfg.lkMax) else 0
         status("Gəzinti: lent")
         feedStep(0)
     }
@@ -247,7 +268,7 @@ class BrowseBot(private val svc: FollowService) {
             nextPhase(); return
         }
         if (timeUp && !more && scrolls >= 3 && likesLeft <= 0) { nextPhase(); return }
-        if (likesLeft > 0 && Math.random() * 100 < Store.brProb) {
+        if (likesLeft > 0 && Math.random() * 100 < cfg.prob) {
             val heart = feedHeart(root)
             if (heart != null) {
                 val hr = Rect(); heart.getBoundsInScreen(hr)
@@ -263,7 +284,7 @@ class BrowseBot(private val svc: FollowService) {
     }
 
     private fun feedComment(y: Int, next: () -> Unit) {
-        if (!Store.brComment || StoryStore.cmList().isEmpty()) { next(); return }
+        if (!cfg.comment || StoryStore.cmList().isEmpty()) { next(); return }
         val root = svc.rootInActiveWindow
         if (root == null) { next(); return }
         val r = Rect()
@@ -318,7 +339,7 @@ class BrowseBot(private val svc: FollowService) {
         val u = Screen.users(root, hh())
         val cands = u.withStory.filter { !Rules.hasBlockedScript(it) }.distinct()
         if (cands.isNotEmpty()) {
-            val k = rnd(Store.brFolMin.coerceAtLeast(1), Store.brFolMax.coerceAtLeast(1))
+            val k = rnd(cfg.folMin.coerceAtLeast(1), cfg.folMax.coerceAtLeast(1))
             fCands = cands.shuffled().take(k)
             log("izləyici storisi: ${fCands.joinToString(",") { "@$it" }}")
             engageNext(0)
@@ -340,8 +361,8 @@ class BrowseBot(private val svc: FollowService) {
         if (i >= fCands.size || now() > deadline + 60000L) { later(800) { nextPhase() }; return }
         val name = fCands[i]
         status("Gəzinti: @$name storisi")
-        val w = rnd(Store.brFrameMin.coerceAtLeast(1), Store.brFrameMax.coerceAtLeast(1))
-        st.engageUser(name, true, false, false, false, Store.brLike, w) {
+        val w = rnd(cfg.frameMin.coerceAtLeast(1), cfg.frameMax.coerceAtLeast(1))
+        st.engageUser(name, true, false, false, false, cfg.like, w) {
             followersTotal++
             later(1500) { engageNext(i + 1) }
         }
