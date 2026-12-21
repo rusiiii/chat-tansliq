@@ -1214,12 +1214,12 @@ class StoryBot(private val svc: FollowService) {
     /** Tək istifadəçi üçün stori baxışı + post bəyənməsi (LIKE tabının mexanizmi, seçimlər müvəqqəti). */
     fun engageUser(
         name: String, stories: Boolean, photo: Boolean, video: Boolean, reel: Boolean,
-        likeStory: Boolean = true, watch: Int = 0, comment: Boolean = false, cb: () -> Unit
+        likeStory: Boolean = true, watch: Int = 0, comment: Boolean = false, storyComment: Boolean = false, cb: () -> Unit
     ) {
         engageCb = cb
         engPrevMode = Store.mode
         StoryStore.engStories = stories; StoryStore.engPhoto = photo; StoryStore.engVideo = video; StoryStore.engReel = reel
-        StoryStore.engLikeStory = likeStory; StoryStore.engWatch = watch; StoryStore.engComment = comment
+        StoryStore.engLikeStory = likeStory; StoryStore.engWatch = watch; StoryStore.engComment = comment; StoryStore.engStoryCmt = storyComment
         StoryStore.eng = true
         StoryStore.likeMode = true
         queue = arrayListOf(name)
@@ -1241,7 +1241,7 @@ class StoryBot(private val svc: FollowService) {
         engageCb = null
         StoryStore.eng = false
         StoryStore.likeMode = false
-        StoryStore.engLikeStory = true; StoryStore.engWatch = 0; StoryStore.engComment = false
+        StoryStore.engLikeStory = true; StoryStore.engWatch = 0; StoryStore.engComment = false; StoryStore.engStoryCmt = false
         Store.mode = engPrevMode
         cb()
     }

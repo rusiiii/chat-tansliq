@@ -205,7 +205,7 @@ object StoryStore {
         get() = if (likeMode) lkStoryLikes else gi("likesPer", 2)
         set(v) = si("likesPer", v)
     var doComment: Boolean
-        get() = if (likeMode) false else gb("doComment", false)
+        get() = if (likeMode) (eng && engStoryCmt) else gb("doComment", false)
         set(v) = sb("doComment", v)
     var comments: String
         get() = gs("comments", "")
@@ -262,6 +262,18 @@ object StoryStore {
     var tgPerPost: Int get() = gi("tgPerPost", 10); set(v) = si("tgPerPost", v)
     var tgMin: Int get() = gi("tgMin", 20); set(v) = si("tgMin", v)
     var tgMax: Int get() = gi("tgMax", 45); set(v) = si("tgMax", v)
+    var tgCmLike: Boolean get() = gb("tgCmLike", false); set(v) = sb("tgCmLike", v)
+    var tgCmLikes: Int get() = gi("tgCmLikes", 5); set(v) = si("tgCmLikes", v)
+    var tgPFollow: Boolean get() = gb("tgPFollow", false); set(v) = sb("tgPFollow", v)
+    var tgPStory: Boolean get() = gb("tgPStory", false); set(v) = sb("tgPStory", v)
+    var tgPStoryCmt: Boolean get() = gb("tgPStoryCmt", false); set(v) = sb("tgPStoryCmt", v)
+    var tgPPost: Boolean get() = gb("tgPPost", false); set(v) = sb("tgPPost", v)
+    var tgPPostCmt: Boolean get() = gb("tgPPostCmt", false); set(v) = sb("tgPPostCmt", v)
+    var tgPMsg: Boolean get() = gb("tgPMsg", false); set(v) = sb("tgPMsg", v)
+    var tgPplMax: Int get() = gi("tgPplMax", 30); set(v) = si("tgPplMax", v)
+    @Volatile var tgCmLiked = 0
+    @Volatile var tgPeopleDone = 0
+    @Volatile var engStoryCmt = false
     @Volatile var tgPosts = 0
     @Volatile var tgLiked = 0
     @Volatile var tgStories = 0
@@ -377,7 +389,7 @@ object StoryStore {
         set(v) = ss("tab", v)
 
     fun phrases(): List<String> =
-        if (cmStoryShared && cmList().isNotEmpty()) cmList()
+        if ((cmStoryShared || (eng && engStoryCmt)) && cmList().isNotEmpty()) cmList()
         else comments.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
 
     /** Postlara şərh yazılsınmı (LIKE tabı seçimi, ya da Follow-dan sonrakı müvəqqəti seçim). */

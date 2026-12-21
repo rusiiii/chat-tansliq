@@ -144,7 +144,7 @@ class MainActivity : Activity() {
 
     private val featureTitles = mapOf(
         "follow" to "Follow", "story" to "Story izlə", "like" to "Like",
-        "rec" to "Qeyd", "unf" to "Unfollow", "dm" to "Mesaj", "tag" to "Hashtag / Lokasiya",
+        "rec" to "Qeyd", "unf" to "Unfollow", "dm" to "Mesaj", "tag" to "Hashtag",
         "report" to "Hesabat", "settings" to "Ayarlar"
     )
 
@@ -269,7 +269,7 @@ class MainActivity : Activity() {
         val tx = LinearLayout(this)
         tx.orientation = LinearLayout.VERTICAL
         val t1 = TextView(this); t1.text = "Hashtag"; t1.setTextColor(Color.WHITE); t1.textSize = 16f; t1.setTypeface(t1.typeface, android.graphics.Typeface.BOLD)
-        val t2 = TextView(this); t2.text = "və Lokasiya"; t2.setTextColor(Color.parseColor("#B4AACF")); t2.textSize = 11f
+        val t2 = TextView(this); t2.text = "postları gəz"; t2.setTextColor(Color.parseColor("#B4AACF")); t2.textSize = 11f
         tx.addView(t1); tx.addView(t2)
         tile.addView(tx, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.marginStart = dp(10) })
         val ch = ImageView(this)
@@ -287,24 +287,38 @@ class MainActivity : Activity() {
         parent.addView(secTag, parent.indexOfChild(dm) + 1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val c1 = Card(this, secTag, 6)
-        c1.text("Nə axtaraq?", 13f, "#B79CFF")
-        c1.radio(listOf("tag" to "Hashtag", "loc" to "Lokasiya"), StoryStore.tgKind) { StoryStore.tgKind = it }
-        c1.field("Hashtag və ya lokasiya adı (məs: baku). Bir neçəsi vergüllə", StoryStore.tgText, { StoryStore.tgText = it })
-        c1.text("Hashtag: səhifəsi açılır və postları ardıcıl gəzilir. Lokasiya: axtarışda adı yazılır, \"Places\" bölməsindən ilk nəticə açılır.", 11f, "#8A8A99")
+        c1.text("Hansı hashtag?", 13f, "#B79CFF")
+        c1.field("Hashtag adı (məs: baku). Bir neçəsi vergüllə", StoryStore.tgText, { StoryStore.tgText = it })
+        c1.text("Hashtag səhifəsi açılır, ilk post (Reels və ya foto) açılır və postlar ardıcıl gəzilir.", 11f, "#8A8A99")
 
         val c2 = Card(this, secTag, 8)
-        c2.text("Hər postda nə edək? (istədiyini seç, qalanını söndür)", 13f, "#B79CFF")
+        c2.text("1) Hər postda nə edək?", 13f, "#B79CFF")
         c2.check("Postu bəyən", { StoryStore.tgLike }, { StoryStore.tgLike = it })
-        c2.check("Şərh yaz (Ayarlar-dakı 5 şablondan)", { StoryStore.tgComment }, { StoryStore.tgComment = it })
+        c2.check("Postun altına şərh yaz (Ayarlar-dakı 5 şablondan)", { StoryStore.tgComment }, { StoryStore.tgComment = it })
         c2.check("Post sahibinin storisinə bax və bəyən", { StoryStore.tgStory }, { StoryStore.tgStory = it })
         c2.check("Post sahibini follow et", { StoryStore.tgFollow }, { StoryStore.tgFollow = it })
-        c2.check("Postu bəyənənləri follow et", { StoryStore.tgFlLikers }, { StoryStore.tgFlLikers = it })
-        c2.check("Postə şərh yazanları follow et", { StoryStore.tgFlComm }, { StoryStore.tgFlComm = it })
-        c2.single("Hər hashtag/lokasiya üçün neçə post? (0 = bitənədək)", StoryStore.tgCount) { StoryStore.tgCount = it.coerceAtLeast(0) }
-        c2.single("Hər postdan neçə nəfər toplansın (bəyənən/şərh yazan)", StoryStore.tgPerPost) { StoryStore.tgPerPost = it.coerceIn(1, 100) }
+        c2.single("Hər hashtag üçün neçə post? (0 = bitənədək)", StoryStore.tgCount) { StoryStore.tgCount = it.coerceAtLeast(0) }
         c2.pair("Postlar arası gözləmə, saniyə (min / max)", StoryStore.tgMin, StoryStore.tgMax, { StoryStore.tgMin = it }, { StoryStore.tgMax = it })
-        c2.text("Follow və story mərhələləri bütün postlar keçildikdən sonra işləyir. Follow zamanı Follow tabındakı limit, gecikmə, ad və cins ayarları tətbiq olunur.", 11f, "#8A8A99")
-        c2.text("Daimi qaydalar: təsdiqlənmiş (mavi qalıq) hesablara, sponsorlu postlara və ərəb/fars/rus/erməni yazılı hesablara heç nə edilmir.", 11f, "#8A8A99")
+
+        val c2b = Card(this, secTag, 8)
+        c2b.text("2) Siyahıya kimləri alaq? (ikisini də seçə bilərsən)", 13f, "#B79CFF")
+        c2b.check("Postu bəyənənləri siyahıya al", { StoryStore.tgFlLikers }, { StoryStore.tgFlLikers = it })
+        c2b.check("Şərh yazanları siyahıya al", { StoryStore.tgFlComm }, { StoryStore.tgFlComm = it })
+        c2b.single("Hər postdan neçə nəfər toplansın", StoryStore.tgPerPost) { StoryStore.tgPerPost = it.coerceIn(1, 100) }
+        c2b.check("Şərh yazanların şərhlərini bəyən", { StoryStore.tgCmLike }, { StoryStore.tgCmLike = it })
+        c2b.single("Hər postda neçə şərh bəyənilsin", StoryStore.tgCmLikes) { StoryStore.tgCmLikes = it.coerceIn(1, 30) }
+
+        val c2c = Card(this, secTag, 8)
+        c2c.text("3) Siyahıdakı adamlara nə edək? (postlar bitəndən sonra)", 13f, "#B79CFF")
+        c2c.check("Storisinə bax və bəyən", { StoryStore.tgPStory }, { StoryStore.tgPStory = it })
+        c2c.check("   Storisinə şərh yaz (şablonlardan)", { StoryStore.tgPStoryCmt }, { StoryStore.tgPStoryCmt = it })
+        c2c.check("1-ci postunu bəyən (foto/video/reels)", { StoryStore.tgPPost }, { StoryStore.tgPPost = it })
+        c2c.check("   1-ci postuna şərh yaz (şablonlardan)", { StoryStore.tgPPostCmt }, { StoryStore.tgPPostCmt = it })
+        c2c.check("Follow et", { StoryStore.tgPFollow }, { StoryStore.tgPFollow = it })
+        c2c.check("Mesaj göndər (MESAJ tabındakı mətnlər və ayarlarla)", { StoryStore.tgPMsg }, { StoryStore.tgPMsg = it })
+        c2c.single("Stori/post üçün ən çox neçə nəfərlə işlənsin (0 = hamısı)", StoryStore.tgPplMax) { StoryStore.tgPplMax = it.coerceAtLeast(0) }
+        c2c.text("Follow və mesaj mərhələlərində Follow/MESAJ tablarındakı limit, gecikmə və filtr ayarları tətbiq olunur. Hər addım ayrıca seçilir; seçilməyən işləmir.", 11f, "#8A8A99")
+        c2c.text("Daimi qaydalar: təsdiqlənmiş (mavi qalıq) hesablara, sponsorlu postlara və ərəb/fars/rus/erməni yazılı hesablara heç nə edilmir.", 11f, "#8A8A99")
 
         val c3 = Card(this, secTag, 8)
         tvTgStatus = c3.text("", 14f, "#FFFFFF", bold = true, top = 0)
@@ -328,10 +342,10 @@ class MainActivity : Activity() {
         if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
         if (Store.state == "paused") { s.resume(); return }
         if (Store.state == "running") { toast("Artıq işləyir"); return }
-        if (StoryStore.tgText.isBlank()) { toast("Hashtag və ya lokasiya adı yazın"); return }
+        if (StoryStore.tgText.isBlank()) { toast("Hashtag adı yazın"); return }
         android.app.AlertDialog.Builder(this)
             .setTitle("Başlasın?")
-            .setMessage("Seçilmiş əməliyyatlar ${StoryStore.tgKind.let { if (it == "tag") "hashtag" else "lokasiya" }} postlarında işləyəcək. Instagram çox sürətli və ya eyni hərəkətləri spam sayıb məhdudiyyət qoya bilər; sayı az, gözləməni uzun saxlayın.")
+            .setMessage("Seçilmiş əməliyyatlar hashtag postlarında işləyəcək. Instagram çox sürətli və ya eyni hərəkətləri spam sayıb məhdudiyyət qoya bilər; sayı az, gözləməni uzun saxlayın.")
             .setNegativeButton("Ləğv et", null)
             .setPositiveButton("Başla") { _, _ ->
                 service()?.withAccount {
@@ -1167,7 +1181,7 @@ class MainActivity : Activity() {
         // like
         if (::tvTgStatus.isInitialized) {
             tvTgStatus.text = if (Store.mode == "tag" || Store.state == "idle") st else "Başqa bölmə işləyir"
-            tvTgStats.text = "Post: ${StoryStore.tgPosts} · bəyənmə: ${StoryStore.tgLiked} · şərh: ${StoryStore.cmDone}/${StoryStore.cmDone + StoryStore.cmFail} · stori: ${StoryStore.tgStories} · toplanan ad: ${StoryStore.tgNames}"
+            tvTgStats.text = "Post: ${StoryStore.tgPosts} · bəyənmə: ${StoryStore.tgLiked} · şərh: ${StoryStore.cmDone}/${StoryStore.cmDone + StoryStore.cmFail} · sahib stori: ${StoryStore.tgStories} · şərh bəyənmə: ${StoryStore.tgCmLiked} · toplanan ad: ${StoryStore.tgNames} · adamla iş: ${StoryStore.tgPeopleDone}"
         }
         findViewById<TextView>(R.id.tvLStatus).text = if (Store.mode == "story" || Store.state == "idle") st else "Follow bölməsi işləyir"
         findViewById<TextView>(R.id.tvLUsers).text = "${StoryStore.lkUsers}\nİstifadəçi"
@@ -1271,7 +1285,7 @@ class MainActivity : Activity() {
                     toast("Diaqnostika faylı saxlanıldı")
                 }
                 12 -> {
-                    val sum = "növ=${StoryStore.tgKind}, mətn=${StoryStore.tgText}, post=${StoryStore.tgPosts}, bəyənmə=${StoryStore.tgLiked}, " +
+                    val sum = "mətn=${StoryStore.tgText}, post=${StoryStore.tgPosts}, bəyənmə=${StoryStore.tgLiked}, " +
                         "şərh=${StoryStore.cmDone}/${StoryStore.cmFail}, stori=${StoryStore.tgStories}, toplanan ad=${StoryStore.tgNames}"
                     writeTo(uri, DiagLog.report("tag", Store.statusText, sum))
                     toast("Diaqnostika faylı saxlanıldı")

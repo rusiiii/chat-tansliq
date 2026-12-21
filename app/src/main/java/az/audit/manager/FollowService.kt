@@ -99,6 +99,9 @@ class FollowService : AccessibilityService() {
     /** Post siyahısı toplandıqdan sonra follow əvəzinə mesaj göndərməyə keçmək üçün. */
     @Volatile internal var sendCb: ((List<String>) -> Unit)? = null
 
+    /** Növbəti mərhələ: bu iş normal bitəndə (xəta/məhdudiyyət olmasa) çağırılır (Hashtag tabı: follow-dan sonra mesaj). */
+    @Volatile internal var afterFinish: (() -> Unit)? = null
+
     fun startSend(): String? {
         if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
         val path = parsePostPath(StoryStore.smLink) ?: return "Post linki tanınmadı. Nümunə: instagram.com/p/XXXXXXX/"
@@ -311,6 +314,7 @@ class FollowService : AccessibilityService() {
     fun stopAll() {
         browseBot.reset()
         chainStarter = null; chainLinks = emptyList()
+        afterFinish = null
         StoryStore.likeMode = false
         sendCb = null; StoryStore.smActive = false; StoryStore.eng = false
         h.removeCallbacksAndMessages(null)
@@ -371,6 +375,14 @@ class FollowService : AccessibilityService() {
         Store.current = null
         Store.version++
         advanceChain(6000)
+        val af = afterFinish
+        if (af != null) {
+            afterFinish = null
+            val low = msg.lowercase()
+            if (!low.contains("xəta") && !low.contains("məhdud")) {
+                h.postDelayed({ if (Store.state == "idle") af() }, 4000)
+            }
+        }
     }
 
     // ---------- post linki rejimi: bəyənənləri topla və follow et ----------
