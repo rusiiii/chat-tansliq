@@ -73,6 +73,7 @@ class FollowService : AccessibilityService() {
     val browseBot: BrowseBot by lazy { BrowseBot(this) }
     val commentWriter: CommentWriter by lazy { CommentWriter(this) }
     val tagBot: TagBot by lazy { TagBot(this) }
+    val harvestBot: HarvestBot by lazy { HarvestBot(this) }
     private var engRef: EngageBot? = null
     val engageBot: EngageBot get() = engRef ?: EngageBot(this).also { engRef = it }
 

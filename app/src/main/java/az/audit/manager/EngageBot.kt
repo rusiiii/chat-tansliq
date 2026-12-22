@@ -76,7 +76,29 @@ class EngageBot(private val svc: FollowService) {
         } catch (e: Exception) { true }
     }
 
-    private fun anyActionEnabled() = EngageStore.fdOn || EngageStore.stOn || EngageStore.lnOn || EngageStore.ppOn || EngageStore.flOn
+    private fun anyActionEnabled() = EngageStore.fdOn || EngageStore.stOn || EngageStore.lnOn || EngageStore.ppOn || EngageStore.flOn ||
+        EngageStore.htOn || EngageStore.hvOn
+
+    private fun harvestDue() = EngageStore.hvOn && EngageStore.hvW > 0 && (EngageStore.hvViewers || EngageStore.hvDm) &&
+        (once != null || now() - EngageStore.hvLast > EngageStore.hvEveryMin * 60000L)
+
+    // ---------- follow filtrləri (müvəqqəti, sonra Follow tabının ayarları bərpa olunur) ----------
+    private fun applyFollowFilters() {
+        if (!EngageStore.fvSaved) {
+            EngageStore.fvG = Store.gender; EngageStore.fvO = Store.allowOpen; EngageStore.fvP = Store.allowPrivate
+            EngageStore.fvSaved = true
+        }
+        Store.gender = EngageStore.flGender
+        Store.allowOpen = EngageStore.flOpen
+        Store.allowPrivate = EngageStore.flPrivate
+        log("follow filtri: cins=${Store.gender} açıq=${Store.allowOpen} qapalı=${Store.allowPrivate}")
+    }
+
+    private fun restoreFollowFilters() {
+        if (!EngageStore.fvSaved) return
+        Store.gender = EngageStore.fvG; Store.allowOpen = EngageStore.fvO; Store.allowPrivate = EngageStore.fvP
+        EngageStore.fvSaved = false
+    }
 
     // ---------- başlatma ----------
     /** [resume] true: yarımçıq seansı qalan vaxtla davam etdir. [onceAction]: yalnız bir fəaliyyəti bir dəfə sına. */
@@ -90,6 +112,9 @@ class EngageBot(private val svc: FollowService) {
         if (onceAction == "link" && nextLink() == null) return "Növbədə işlənməmiş post linki yoxdur"
         if (onceAction == "people" && EngageStore.poolSize() == 0) return "Adam siyahısı boşdur (əvvəl link postu işlənməlidir)"
         if (onceAction == "follow" && EngageStore.folSize() == 0) return "Follow növbəsi boşdur"
+        if (onceAction == "tag" && EngageStore.htName().isEmpty()) return "Hashtag yazın"
+        if (onceAction == "harvest" && !(EngageStore.hvViewers || EngageStore.hvDm)) return "Mənbələrdən ən azı birini seçin"
+        restoreFollowFilters()
         once = onceAction
         if (onceAction != null) {
             EngageStore.endAt = now() + 20 * 60000L
@@ -116,6 +141,7 @@ class EngageBot(private val svc: FollowService) {
         status("Etkileşim başlayır")
         log("START ${if (onceAction != null) "(sınaq: $onceAction)" else "(seans ${EngageStore.sessMin} dəq, qalan ${leftText()})"} " +
             "lent=${EngageStore.fdOn}/${EngageStore.fdW} stori=${EngageStore.stOn}/${EngageStore.stW} link=${EngageStore.lnOn}/${EngageStore.lnW}(${parseLinks().size} link) " +
+            "hashtag=${EngageStore.htOn}/${EngageStore.htW}(#${EngageStore.htName()}) mənbə=${EngageStore.hvOn}/${EngageStore.hvW} " +
             "adam=${EngageStore.ppOn}/${EngageStore.ppW} follow=${EngageStore.flOn}/${EngageStore.flW} " +
             "limit/saat: like=${EngageStore.capLikeH} şərh=${EngageStore.capCmH} follow=${EngageStore.capFolH}")
         startWatchdog()
@@ -129,6 +155,7 @@ class EngageBot(private val svc: FollowService) {
         active = false
         waitingSub = false
         wd.removeCallbacksAndMessages(null)
+        restoreFollowFilters()
         log("istifadəçi dayandırdı (qalan ${leftText()})")
         if (once != null) EngageStore.resumable = false
         once = null
@@ -139,6 +166,7 @@ class EngageBot(private val svc: FollowService) {
         active = false
         waitingSub = false
         wd.removeCallbacksAndMessages(null)
+        restoreFollowFilters()
         EngageStore.resumable = !completed && once == null && EngageStore.endAt > now()
         if (completed && once == null) EngageStore.endAt = 0L
         once = null
@@ -189,7 +217,7 @@ class EngageBot(private val svc: FollowService) {
 
     private fun label(a: String) = when (a) {
         "feed" -> "ana lent"; "story" -> "stori izləmə"; "link" -> "post linki"
-        "people" -> "adamlar"; "follow" -> "follow"; else -> a
+        "people" -> "adamlar"; "follow" -> "follow"; "tag" -> "hashtag"; "harvest" -> "mənbə yığımı"; else -> a
     }
 
     private fun offlineWait() {
@@ -218,7 +246,7 @@ class EngageBot(private val svc: FollowService) {
         val canStory = EngageStore.stOn && EngageStore.stW > 0 && stOk()
         val workLeft = canFeed || canStory ||
             (EngageStore.lnOn && nextLink() != null) || (EngageStore.ppOn && EngageStore.poolSize() > 0) ||
-            (EngageStore.flOn && EngageStore.folSize() > 0)
+            (EngageStore.flOn && EngageStore.folSize() > 0) || (EngageStore.htOn && EngageStore.htName().isNotEmpty()) || EngageStore.hvOn
         if (!workLeft && idleRounds >= 2) { end("Görüləcək iş qalmadı (link və adam növbəsi boşdur)", true); return }
         val ms = rnd(60, 180) * 1000L
         log("hazırda uyğun fəaliyyət yoxdur (limit və ya boş növbə), ${ms / 1000} san gözlənilir")
@@ -235,6 +263,8 @@ class EngageBot(private val svc: FollowService) {
         if (EngageStore.lnOn && EngageStore.lnW > 0 && nextLink() != null) c.add("link" to EngageStore.lnW)
         if (EngageStore.ppOn && EngageStore.ppW > 0 && EngageStore.poolSize() > 0 && (EngageStore.ppStory || EngageStore.ppPost)) c.add("people" to EngageStore.ppW)
         if (EngageStore.flOn && EngageStore.flW > 0 && EngageStore.folSize() > 0 && folRoom() > 0) c.add("follow" to EngageStore.flW)
+        if (EngageStore.htOn && EngageStore.htW > 0 && EngageStore.htName().isNotEmpty()) c.add("tag" to EngageStore.htW)
+        if (harvestDue()) c.add("harvest" to EngageStore.hvW)
         if (c.isEmpty()) return null
         val pool = if (c.size > 1) c.filter { it.first != lastAction }.ifEmpty { c } else c
         var r = (1..pool.sumOf { it.second.coerceAtLeast(1) }).random()
@@ -281,35 +311,66 @@ class EngageBot(private val svc: FollowService) {
                 }
             }
             "link" -> linkAction()
+            "tag" -> tagAction()
+            "harvest" -> harvestAction()
             "people" -> peopleAction()
             "follow" -> followAction()
             else -> afterAction(a, false, "naməlum fəaliyyət")
         }
     }
 
+    private fun linkOpts() = TagBot.PostOpts(
+        like = EngageStore.lnLike && likeOk(), comment = EngageStore.lnComment && cmOk(),
+        likers = EngageStore.lnLikers, commenters = EngageStore.lnCommenters,
+        cmLike = EngageStore.lnCmLike && likeOk(), cmLikes = EngageStore.lnCmLikes.coerceIn(1, 30),
+        perPost = EngageStore.lnPerPost.coerceIn(1, 100)
+    )
+
+    private fun applyPostResult(kind: String, r: TagBot.LinkResult) {
+        EngageStore.sLinks++
+        val lk = (if (r.liked) 1 else 0) + r.cmLiked
+        EngageStore.sLikes += lk; EngageStore.tsAdd("tsLike", lk)
+        if (r.commented) { EngageStore.sCm++; EngageStore.tsAdd("tsCm") }
+        if (EngageStore.ppOn && r.names.isNotEmpty()) EngageStore.poolAdd(r.names)
+        if (EngageStore.ppFollow && r.names.isNotEmpty()) EngageStore.folAdd(r.names)
+        val o = r.owner
+        if (EngageStore.lnFollowOwner && o != null) EngageStore.folAdd(listOf(o))
+        if (EngageStore.ppOn && o != null) EngageStore.poolAdd(listOf(o))
+        log("$kind bitdi: sahib=${o ?: "?"} bəyənmə=${r.liked} şərh=${r.commented} şərh-bəyənmə=${r.cmLiked} toplanan ad=${r.names.size} ${r.note}")
+    }
+
     private fun linkAction() {
         val url = nextLink()
         if (url == null) { afterAction("link", false, "link yoxdur"); return }
-        val opts = TagBot.PostOpts(
-            like = EngageStore.lnLike && likeOk(), comment = EngageStore.lnComment && cmOk(),
-            likers = EngageStore.lnLikers, commenters = EngageStore.lnCommenters,
-            cmLike = EngageStore.lnCmLike && likeOk(), cmLikes = EngageStore.lnCmLikes.coerceIn(1, 30),
-            perPost = EngageStore.lnPerPost.coerceIn(1, 100)
-        )
         log("link açılır: $url")
-        svc.tagBot.actOnLink(url, opts) { r ->
+        svc.tagBot.actOnLink(url, linkOpts()) { r ->
             EngageStore.linkMark(url)
-            EngageStore.sLinks++
-            val lk = (if (r.liked) 1 else 0) + r.cmLiked
-            EngageStore.sLikes += lk; EngageStore.tsAdd("tsLike", lk)
-            if (r.commented) { EngageStore.sCm++; EngageStore.tsAdd("tsCm") }
-            if (EngageStore.ppOn && r.names.isNotEmpty()) EngageStore.poolAdd(r.names)
-            if (EngageStore.ppFollow && r.names.isNotEmpty()) EngageStore.folAdd(r.names)
-            val o = r.owner
-            if (EngageStore.lnFollowOwner && o != null) EngageStore.folAdd(listOf(o))
-            if (EngageStore.ppOn && o != null) EngageStore.poolAdd(listOf(o))
-            log("link bitdi: sahib=${o ?: "?"} bəyənmə=${r.liked} şərh=${r.commented} şərh-bəyənmə=${r.cmLiked} toplanan ad=${r.names.size} ${r.note}")
+            applyPostResult("link", r)
             afterAction("link", r.note.isEmpty(), r.note)
+        }
+    }
+
+    private fun tagAction() {
+        val tag = EngageStore.htName()
+        if (tag.isEmpty()) { afterAction("tag", false, "hashtag yazılmayıb"); return }
+        log("hashtag açılır: #$tag")
+        svc.tagBot.actOnTag(tag, linkOpts(), { EngageStore.htSeen(it) }, { EngageStore.htMark(it) }) { r ->
+            applyPostResult("hashtag", r)
+            afterAction("tag", r.note.isEmpty(), r.note)
+        }
+    }
+
+    private fun harvestAction() {
+        log("mənbə yığımı: baxanlar=${EngageStore.hvViewers} mesaj=${EngageStore.hvDm}")
+        svc.harvestBot.run(EngageStore.hvViewers, EngageStore.hvDm, EngageStore.hvMax) { r ->
+            EngageStore.hvLast = now()
+            val all = ArrayList<String>(); all.addAll(r.viewers); all.addAll(r.dm)
+            val before = EngageStore.poolSize()
+            EngageStore.poolAdd(all)
+            if (EngageStore.hvFollow) EngageStore.folAdd(all)
+            log("mənbə bitdi: baxanlar=${r.viewers.size} mesaj=${r.dm.size} növbəyə yeni=${EngageStore.poolSize() - before} ${r.note}")
+            if (all.isEmpty()) afterAction("harvest", false, r.note.ifEmpty { "ad tapılmadı" })
+            else afterAction("harvest", true, "")
         }
     }
 
@@ -350,10 +411,12 @@ class EngageBot(private val svc: FollowService) {
         EngageStore.tsAdd("tsFol", batch.size)
         log("follow: ${batch.joinToString { "@$it" }}")
         waitingSub = true
+        applyFollowFilters()
         svc.afterFinish = { subDone(true) }
         svc.startFollowNames(batch)
         if (Store.state != "running") {
             // follow başlaya bilmədi
+            restoreFollowFilters()
             svc.afterFinish = null
             waitingSub = false
             Store.mode = "act"; Store.state = "running"
@@ -365,6 +428,7 @@ class EngageBot(private val svc: FollowService) {
         if (!waitingSub || !active) return
         waitingSub = false
         svc.afterFinish = null
+        restoreFollowFilters()
         val low = Store.statusText.lowercase()
         val bad = !ok || low.contains("məhdud")
         Store.mode = "act"

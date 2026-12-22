@@ -87,6 +87,36 @@ class Card(private val act: Activity, parent: ViewGroup, topDp: Int = 10, bg: In
         return e
     }
 
+    /** Bir sətirlik sahə + "Yapışdır" və "Sil" düymələri (ayrı-ayrı link xanaları üçün). */
+    fun linkRow(hint: String, value: String, set: (String) -> Unit, top: Int = 6): EditText {
+        val row = LinearLayout(act)
+        row.orientation = LinearLayout.HORIZONTAL
+        val e = EditText(act)
+        e.setText(value); e.hint = hint; e.isSingleLine = true
+        e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        style(e)
+        watch(e) { set(it.trim()) }
+        row.addView(e, LinearLayout.LayoutParams(0, dp(46), 1f))
+        fun small(label: String, click: () -> Unit) {
+            val b = Button(act)
+            b.text = label; b.isAllCaps = false; b.textSize = 12f
+            b.setTextColor(Color.WHITE); b.setBackgroundResource(R.drawable.bg_purple)
+            b.setPadding(dp(4), 0, dp(4), 0)
+            b.setOnClickListener { click() }
+            row.addView(b, LinearLayout.LayoutParams(dp(78), dp(46)).also { it.marginStart = dp(4) })
+        }
+        small("Yapışdır") {
+            try {
+                val cm = act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val t = cm.primaryClip?.getItemAt(0)?.coerceToText(act)?.toString()?.trim() ?: ""
+                if (t.isNotEmpty()) e.setText(t)
+            } catch (ex: Exception) { }
+        }
+        small("Sil") { e.setText("") }
+        box.addView(row, lp(top))
+        return e
+    }
+
     private fun numBox(value: Int, hint: String, set: (Int) -> Unit): EditText {
         val e = EditText(act)
         e.setText(value.toString()); e.hint = hint; e.isSingleLine = true

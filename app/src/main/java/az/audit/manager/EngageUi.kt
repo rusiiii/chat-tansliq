@@ -36,11 +36,19 @@ class EngageUi(
         c1.single("İnternet kəsilsə neçə dəqiqə gözləsin, sonra təhlükəsiz dayansın", EngageStore.offMin) { EngageStore.offMin = it.coerceIn(1, 60) }
         c1.text("Seans vaxtı bitəndə proqram özü dayanır. Fasilələri söndürsən fasiləsiz işləyər. Addımlar təsadüfi seçilir və təkrarlanmır.", 11f, note)
 
-        // 2) Linklər
+        // 2) Linklər (10 ayrı xana) və hashtag
         val c2 = Card(act, root, 8)
-        c2.text("2) Post linkləri (hər sətirə biri)", 13f, head)
-        c2.area("https://www.instagram.com/p/....", EngageStore.links, { EngageStore.links = it }, 5)
-        c2.text("Linklər növbə ilə işlənir; işlənən link təkrar açılmır. Link postlarında bəyənmə, şərh, bəyənən/şərh yazanları toplamaq və s. aşağıdakı \"Link postları\" blokundan seçilir.", 11f, note)
+        c2.text("2) Post linkləri (hər xanaya bir link)", 13f, head)
+        for (i in 0 until EngageStore.LINK_SLOTS) {
+            c2.linkRow("${i + 1}) https://www.instagram.com/p/....", EngageStore.linkSlot(i), { EngageStore.setLinkSlot(i, it) }, if (i == 0) 8 else 4)
+        }
+        c2.text("Linklər növbə ilə işlənir; işlənən link təkrar açılmır. \"Sil\" xananı təmizləyir, \"Yapışdır\" kopyaladığın linki yazır.", 11f, note)
+        c2.text("Hashtag (yalnız 1 dənə, # olmadan)", 13f, head, top = 12)
+        c2.field("məs: baku", EngageStore.htTag, { EngageStore.htTag = it.trim() })
+        c2.check("Hashtag aktiv (post/reels tapılıb linklərlə eyni əməliyyatlar edilir)", { EngageStore.htOn }, { EngageStore.htOn = it })
+        c2.single("Hashtag seçilmə çəkisi (1-10)", EngageStore.htW) { EngageStore.htW = it.coerceIn(1, 10) }
+        c2.text("Hər dəfə hashtag səhifəsindən hələ işlənməmiş növbəti post/reels açılır; əməliyyatlar \"Link postları\" blokundakı seçimlərlə eynidir.", 11f, note)
+        c2.buttons("Hashtagı bir dəfə sına" to { onStart(false, "tag") })
 
         // 3) Ana lent
         val c3 = Card(act, root, 8)
@@ -67,7 +75,7 @@ class EngageUi(
 
         // 5) Link postları
         val c5 = Card(act, root, 8)
-        c5.text("5) Link postları", 13f, head)
+        c5.text("5) Link və hashtag postlarında əməliyyatlar", 13f, head)
         c5.check("Aktiv", { EngageStore.lnOn }, { EngageStore.lnOn = it })
         c5.single("Seçilmə çəkisi (1-10)", EngageStore.lnW) { EngageStore.lnW = it.coerceIn(1, 10) }
         c5.check("Postu bəyən", { EngageStore.lnLike }, { EngageStore.lnLike = it })
@@ -99,8 +107,27 @@ class EngageUi(
         c7.check("Aktiv (növbədəki adamları follow et)", { EngageStore.flOn }, { EngageStore.flOn = it })
         c7.single("Seçilmə çəkisi (1-10)", EngageStore.flW) { EngageStore.flW = it.coerceIn(1, 10) }
         c7.pair("Bir dəfəyə neçə nəfər (min / max)", EngageStore.flMin, EngageStore.flMax, { EngageStore.flMin = it }, { EngageStore.flMax = it })
-        c7.text("Follow zamanı Follow tabındakı cins, açıq/qapalı və gecikmə ayarları tətbiq olunur. Follow edilənlər sonra adamlar blokuna düşür.", 11f, note)
+        c7.text("Cins:", 13f, "#D0D0DC", top = 10)
+        c7.radio(listOf("all" to "Hamısı", "male" to "Kişi", "female" to "Qadın"), EngageStore.flGender) { EngageStore.flGender = it }
+        c7.check("Açıq profillər", { EngageStore.flOpen }, { EngageStore.flOpen = it })
+        c7.check("Qapalı profillər", { EngageStore.flPrivate }, { EngageStore.flPrivate = it })
+        c7.text("İkisi də seçilibsə hər iki növ follow edilir. Bu filtr yalnız Etkileşim follow-u üçündür, Follow tabının ayarları dəyişmir. Gecikmələr Follow tabından götürülür.", 11f, note)
         c7.buttons("Bir dəfə sına" to { onStart(false, "follow") })
+
+        // 7b) Mənbələr
+        val c7b = Card(act, root, 8)
+        c7b.text("7b) Mənbələr: mənim stori baxanlarım və mesaj göndərdiklərim", 13f, head)
+        c7b.check("Aktiv", { EngageStore.hvOn }, { EngageStore.hvOn = it })
+        c7b.single("Seçilmə çəkisi (1-10)", EngageStore.hvW) { EngageStore.hvW = it.coerceIn(1, 10) }
+        c7b.check("Storilərimə baxanlar (öz storim aktiv olmalıdır)", { EngageStore.hvViewers }, { EngageStore.hvViewers = it })
+        c7b.check("Mesaj göndərdiyim adamlar", { EngageStore.hvDm }, { EngageStore.hvDm = it })
+        c7b.single("Bir yığımda ən çox neçə ad", EngageStore.hvMax) { EngageStore.hvMax = it.coerceIn(5, 300) }
+        c7b.single("Yığım arası, dəqiqə", EngageStore.hvEveryMin) { EngageStore.hvEveryMin = it.coerceAtLeast(5) }
+        c7b.check("Bu adamları follow növbəsinə də əlavə et", { EngageStore.hvFollow }, { EngageStore.hvFollow = it })
+        c7b.text("Əl ilə mesaj yazdığın adlar (hər sətirə bir istifadəçi adı; MESAJ bölməsi ilə göndərilənlər avtomatik gəlir):", 12f, "#D0D0DC", top = 10)
+        c7b.area("istifadəçi_adı", EngageStore.hvDmManual, { EngageStore.hvDmManual = it }, 3)
+        c7b.text("Yığılan adlar \"Adamlar\" növbəsinə düşür. Orada seçdiyin əməliyyatlar tətbiq olunur: storisinə baxmaq/bəyənmək/şərh, 1-ci postunu bəyənmək/şərh. \"Adamlar\" bloku aktiv olmalıdır. Təsdiqlənmiş və qadağan yazılı hesablar keçilir.", 11f, note)
+        c7b.buttons("Mənbələri bir dəfə yığ" to { onStart(false, "harvest") })
 
         // 8) Limitlər
         val c8 = Card(act, root, 8)

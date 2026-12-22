@@ -13,7 +13,23 @@ object EngageStore {
     fun init(c: Context) {
         if (prefs != null) return
         prefs = c.applicationContext.getSharedPreferences("engage_settings", Context.MODE_PRIVATE)
+        migrateLinks()
     }
+
+    /** Köhnə çoxsətirli "links" sahəsi varsa, 10 ayrı xanaya köçürülür (itki olmasın). */
+    private fun migrateLinks() {
+        val old = gs("links", "")
+        if (old.isBlank()) return
+        if ((0 until LINK_SLOTS).all { linkSlot(it).isEmpty() }) {
+            val l = old.split('\n', ' ', ',', ';', '\t').map { it.trim() }.filter { it.startsWith("http") }.distinct()
+            l.take(LINK_SLOTS).forEachIndexed { i, u -> setLinkSlot(i, u) }
+        }
+        ss("links", "")
+    }
+
+    const val LINK_SLOTS = 10
+    fun linkSlot(i: Int): String = gs("lnSlot$i", "")
+    fun setLinkSlot(i: Int, v: String) = ss("lnSlot$i", v.trim())
 
     private fun gi(k: String, d: Int) = prefs?.getInt(k, d) ?: d
     private fun si(k: String, v: Int) { prefs?.edit()?.putInt(k, v)?.apply() }
@@ -35,7 +51,7 @@ object EngageStore {
     var gapMax: Int get() = gi("gapMax", 90); set(v) = si("gapMax", v)
     var warmMin: Int get() = gi("warmMin", 5); set(v) = si("warmMin", v)
     var offMin: Int get() = gi("offMin", 5); set(v) = si("offMin", v)
-    var links: String get() = gs("links", ""); set(v) = ss("links", v)
+    val links: String get() = (0 until LINK_SLOTS).map { linkSlot(it) }.filter { it.isNotEmpty() }.joinToString("\n")
 
     // ---------- ana səhifə lenti ----------
     var fdOn: Boolean get() = gb("fdOn", true); set(v) = sb("fdOn", v)
@@ -71,6 +87,26 @@ object EngageStore {
     var lnFollowOwner: Boolean get() = gb("lnFollowOwner", false); set(v) = sb("lnFollowOwner", v)
     var lnRepeat: Boolean get() = gb("lnRepeat", true); set(v) = sb("lnRepeat", v)
 
+    // ---------- hashtag (link postları ilə eyni əməliyyatlar) ----------
+    var htOn: Boolean get() = gb("htOn", false); set(v) = sb("htOn", v)
+    var htW: Int get() = gi("htW", 2); set(v) = si("htW", v)
+    var htTag: String get() = gs("htTag", ""); set(v) = ss("htTag", v)
+    fun htName(): String = htTag.trim().removePrefix("#").replace(" ", "").lowercase()
+    fun htSeen(k: String): Boolean = getList("htSeen").contains(k)
+    fun htMark(k: String) { val d = getList("htSeen"); if (!d.contains(k)) d.add(k); putList("htSeen", d.takeLast(1500)) }
+    fun htReset() = putList("htSeen", emptyList())
+
+    // ---------- mənbələr: mənim stori baxanlarım, mesaj göndərdiklərim ----------
+    var hvOn: Boolean get() = gb("hvOn", false); set(v) = sb("hvOn", v)
+    var hvW: Int get() = gi("hvW", 1); set(v) = si("hvW", v)
+    var hvViewers: Boolean get() = gb("hvViewers", true); set(v) = sb("hvViewers", v)
+    var hvDm: Boolean get() = gb("hvDm", true); set(v) = sb("hvDm", v)
+    var hvMax: Int get() = gi("hvMax", 40); set(v) = si("hvMax", v)
+    var hvEveryMin: Int get() = gi("hvEveryMin", 90); set(v) = si("hvEveryMin", v)
+    var hvLast: Long get() = gl("hvLast", 0L); set(v) = sl("hvLast", v)
+    var hvDmManual: String get() = gs("hvDmManual", ""); set(v) = ss("hvDmManual", v)
+    var hvFollow: Boolean get() = gb("hvFollow", false); set(v) = sb("hvFollow", v)
+
     // ---------- adamlar (postu bəyənən/şərh yazanlar) ----------
     var ppOn: Boolean get() = gb("ppOn", true); set(v) = sb("ppOn", v)
     var ppW: Int get() = gi("ppW", 2); set(v) = si("ppW", v)
@@ -86,6 +122,14 @@ object EngageStore {
     var flW: Int get() = gi("flW", 1); set(v) = si("flW", v)
     var flMin: Int get() = gi("flMin", 1); set(v) = si("flMin", v)
     var flMax: Int get() = gi("flMax", 3); set(v) = si("flMax", v)
+    /** Etkileşim follow filtrləri: cins (all/male/female), açıq profil, qapalı profil. */
+    var flGender: String get() = gs("flGender", "all"); set(v) = ss("flGender", v)
+    var fvSaved: Boolean get() = gb("fvSaved", false); set(v) = sb("fvSaved", v)
+    var fvG: String get() = gs("fvG", "all"); set(v) = ss("fvG", v)
+    var fvO: Boolean get() = gb("fvO", true); set(v) = sb("fvO", v)
+    var fvP: Boolean get() = gb("fvP", true); set(v) = sb("fvP", v)
+    var flOpen: Boolean get() = gb("flOpen", true); set(v) = sb("flOpen", v)
+    var flPrivate: Boolean get() = gb("flPrivate", true); set(v) = sb("flPrivate", v)
 
     // ---------- limitlər (spamdan qorunma) ----------
     var capLikeH: Int get() = gi("capLikeH", 30); set(v) = si("capLikeH", v)
@@ -168,7 +212,7 @@ object EngageStore {
             .filter { it.startsWith("http") && it.contains("instagram.com") }.distinct()
     fun linksLeft(): Int = parseLinks().count { !linkDone(it) }
 
-    fun clearPools() { putList("pool", emptyList()); putList("folQ", emptyList()) }
+    fun clearPools() { putList("pool", emptyList()); putList("folQ", emptyList()); htReset() }
 
     // ---------- limit sayğacları (vaxt damğaları) ----------
     private fun tsGet(k: String): MutableList<Long> =

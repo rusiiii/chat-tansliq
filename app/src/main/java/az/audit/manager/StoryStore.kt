@@ -339,6 +339,7 @@ object StoryStore {
     }
     @Synchronized fun smClear() { smSent.clear(); prefs?.edit()?.remove("smSent")?.apply() }
     @Synchronized fun smSentCount() = smSent.size
+    @Synchronized fun smAll(): List<String> = smSent.toList()
 
     @Volatile var ufDone = 0
     @Volatile var ufFail = 0

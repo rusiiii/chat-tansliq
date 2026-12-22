@@ -169,11 +169,26 @@ class BrowseBot(private val svc: FollowService) {
     private fun storiesPhase() {
         framesLeft = rnd(cfg.stMin, cfg.stMax)
         status("Gəzinti: storilərə baxılır")
+        ringFind(0)
+    }
+
+    /** Stori halqası görünmürsə (lent aşağı sürüşüb) əvvəlcə lentin başına qayıdıb yenidən axtarır. */
+    private fun ringFind(tries: Int) {
+        if (!running()) return
         val root = svc.rootInActiveWindow
         val ring = if (root != null) st.trayRing(root) else null
-        if (ring == null) { log("yeni stori halqası yoxdur"); nextPhase(); return }
-        svc.tapAt(ring)
-        later(3500) { storyOpen(0) }
+        if (ring != null) {
+            if (tries > 0) log("stori halqası tapıldı (cəhd ${tries + 1})")
+            svc.tapAt(ring)
+            later(3500) { storyOpen(0) }
+            return
+        }
+        if (tries >= 3) {
+            if (root != null) DiagLog.setNamed(svc.secName(), "stori-halqa-yox", Screen.dump(root))
+            log("yeni stori halqası yoxdur"); nextPhase(); return
+        }
+        svc.swipeFrac(0.30f, 0.85f, 350)
+        later(1400) { svc.swipeFrac(0.30f, 0.85f, 350); later(1600) { ringFind(tries + 1) } }
     }
 
     private fun storyOpen(tries: Int) {
