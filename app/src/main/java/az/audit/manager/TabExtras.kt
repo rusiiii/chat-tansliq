@@ -21,7 +21,7 @@ object TabExtras {
         c.check("Qapalı profillər", { StoryStore.fgPrivate(key) }, { StoryStore.setFgPrivate(key, it) })
         c.text(
             "Məsələn saatda 4–8: proqram stori/post işi gedərkən saatda təsadüfi vaxtlarda bu qədər nəfəri follow edir, qalan vaxt stori baxır/bəyənir. " +
-                "Follow edilən adamlar işlədiyin adamlar arasından seçilir. \\"İzlədiklərim\\" mənbəyində adamlar artıq izlədiyin üçün follow işləmir. " +
+                "Follow edilən adamlar işlədiyin adamlar arasından seçilir. \"İzlədiklərim\" mənbəyində adamlar artıq izlədiyin üçün follow işləmir. " +
                 "Follow-a məhdudiyyət gələrsə yalnız follow dayanır, qalan iş davam edir (Bildiriş qutusuna yazılır).",
             11f, note
         )

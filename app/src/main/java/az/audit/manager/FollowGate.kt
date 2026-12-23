@@ -1,7 +1,7 @@
 package az.audit.manager
 
 /**
- * Story / Like / Hashtag işləri gedərkən təsadüfi vaxtlarda follow: saatda [min..max] dənə (özün təyin edirsən).
+ * Story / Like / Hashtag işləri gedərkən təsadüfi vaxtlarda follow: saatda min-max dənə (özün təyin edirsən).
  * İş görülən adamlar növbəyə qoyulur ([offer]); vaxt gələndə növbədən biri follow edilir, sonra əsas iş davam edir.
  * Cins və açıq/qapalı filtri yalnız follow anında tətbiq olunur, sonra Follow tabının ayarları bərpa olunur.
  */
