@@ -862,6 +862,7 @@ class StoryBot(private val svc: FollowService) {
         framesUser = 0
         started++
         StoryStore.ensure(name)
+        if (!StoryStore.eng) FollowGate.offer(name)
         Store.statusText = "Stori: @$name ($started)"
         Store.version++
         log("istifadəçi başladı: @$name")
@@ -873,6 +874,7 @@ class StoryBot(private val svc: FollowService) {
         val text = note ?: "baxılan ${t.seen}, bəyənmə ${t.liked}, şərh ${t.commented}"
         StoryStore.finish(name, status, text)
         if (status == StoryStore.DONE) usersDone++
+        if (status == StoryStore.DONE && single && !StoryStore.eng && !StoryStore.likeMode && StoryStore.stpOn) postChainName = name
         log("istifadəçi bitdi: @$name — $text")
         current = null
     }
@@ -1135,7 +1137,14 @@ class StoryBot(private val svc: FollowService) {
 
     /** Bəyənilmiş postun altına (seçilibsə) şərh yazır; [y] verilərsə lentdəki həmin sətir. */
     private fun commentOnOpenPost(y: Int = -1, next: () -> Unit) {
-        if (!running() || !StoryStore.commentPosts || StoryStore.cmList().isEmpty()) { next(); return }
+        commentOnOpenPost0(y) {
+            if (!running() || !StoryStore.likeMode || StoryStore.eng || !StoryStore.lkCmLike || Feat.locked("cmlike")) next()
+            else svc.tagBot.likeCommentsHere(StoryStore.lkCmLikes, y) { later(900) { next() } }
+        }
+    }
+
+    private fun commentOnOpenPost0(y: Int = -1, next: () -> Unit) {
+        if (!running() || !StoryStore.commentPosts || StoryStore.cmList().isEmpty() || Feat.locked("comment")) { next(); return }
         val root = svc.rootInActiveWindow
         if (root == null) { next(); return }
         val r = Rect()
@@ -1171,6 +1180,7 @@ class StoryBot(private val svc: FollowService) {
         if (root == null) { if (tries < 4) later(1500) { postLikeFind(tries + 1) } else finishLikeUser(StoryStore.FAIL, "$postNote; post açılmadı"); return }
         if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
         if (tries == 0) dumpAs(root, "post-acildi")
+        if (Feat.locked("like")) { finishLikeUser(StoryStore.SKIP, "$postNote; bəyənmə funksiyası kilidlidir"); return }
         val (heart, liked) = postHeart(root)
         if (liked) {
             log("@$current: ilk post artıq bəyənilib")
@@ -1246,15 +1256,47 @@ class StoryBot(private val svc: FollowService) {
         cb()
     }
 
+    private var postChainName: String? = null
+
+    /** Story tabı: stori bitən istifadəçinin 1-ci postunu bəyən / şərh yaz (əsas dövrün vəziyyəti saxlanılıb bərpa olunur). */
+    private fun runPostChain(name: String, cb: () -> Unit) {
+        val sQueue = ArrayList(queue); val sIn = HashSet(inQueue); val sSeen = HashSet(seenAll)
+        val sIdx = qIndex; val sSkip = skipName; val sSingle = single
+        val sLiked = likedUser; val sCom = commentedUser; val sFr = framesUser; val sFrRun = framesRun
+        val sStarted = started; val sDone = usersDone; val sCmRun = commentsRun
+        val sMis = mismatch; val sEmpty = emptyFrames; val sLF = likeFails; val sLO = likeOff
+        val sPhrase = lastPhrase; val sRes = resumer; val sFails = StoryStore.actionFails
+        val sConf = confirmTries; val sRing = ringTaps
+        val cmOk = StoryStore.stpComment && StoryStore.cmList().isNotEmpty() && !Feat.locked("comment")
+        log("1-ci post: @$name (foto=${StoryStore.stpPhoto} video=${StoryStore.stpVideo} reels=${StoryStore.stpReel} şərh=$cmOk)")
+        engageUser(name, false, StoryStore.stpPhoto, StoryStore.stpVideo, StoryStore.stpReel, false, 0, comment = cmOk) {
+            queue = sQueue; inQueue.clear(); inQueue.addAll(sIn); seenAll.clear(); seenAll.addAll(sSeen)
+            qIndex = sIdx; skipName = sSkip; single = sSingle; current = null
+            likedUser = sLiked; commentedUser = sCom; framesUser = sFr; framesRun = sFrRun
+            started = sStarted; usersDone = sDone; commentsRun = sCmRun
+            mismatch = sMis; emptyFrames = sEmpty; likeFails = sLF; likeOff = sLO
+            lastPhrase = sPhrase; resumer = sRes; StoryStore.actionFails = sFails
+            confirmTries = sConf; ringTaps = sRing
+            likeBoth = false; likeCommentsPhase = false; likePostPath = ""; postNote = ""; followCb = null
+            Store.mode = "story"
+            cb()
+        }
+    }
+
     private fun afterUser() {
         if (!running()) return
         if (engageCb != null) { endEngage(); return }
+        val pn = postChainName
+        if (pn != null) {
+            postChainName = null
+            if (StoryStore.stpOn && !Feat.locked("like")) { runPostChain(pn) { afterUser() }; return }
+        }
         val lo = StoryStore.minDelay.coerceAtLeast(2)
         val hi = maxOf(lo, StoryStore.maxDelay)
         val d = (lo..hi).random()
         Store.statusText = "Növbəti istifadəçi: $d san"
         Store.version++
-        later(d * 1000L) { svc.browseGate("story") { nextUser() } }
+        later(d * 1000L) { svc.followGate(if (StoryStore.likeMode) "like" else "story") { _ -> svc.browseGate("story") { nextUser() } } }
     }
 
     private fun act() {
@@ -1406,7 +1448,7 @@ class StoryBot(private val svc: FollowService) {
 
     private fun likeStep(next: () -> Unit) {
         if (!running()) return
-        if (!StoryStore.doLike || likeOff || likedUser >= StoryStore.likesPer) { next(); return }
+        if (!StoryStore.doLike || likeOff || likedUser >= StoryStore.likesPer || Feat.locked("like")) { next(); return }
         val root = svc.rootInActiveWindow
         if (root == null) { next(); return }
         val (heart, already) = findHeart(root)
@@ -1473,7 +1515,7 @@ class StoryBot(private val svc: FollowService) {
     private fun commentStep(next: () -> Unit) {
         if (!running()) return
         val phrases = StoryStore.phrases()
-        if (!StoryStore.doComment || phrases.isEmpty() ||
+        if (!StoryStore.doComment || phrases.isEmpty() || Feat.locked("comment") ||
             commentedUser >= StoryStore.commentsPer || commentsRun >= StoryStore.maxCommentsRun
         ) { next(); return }
         val root = svc.rootInActiveWindow

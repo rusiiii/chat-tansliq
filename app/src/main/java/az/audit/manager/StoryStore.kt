@@ -298,6 +298,40 @@ object StoryStore {
     /** LIKE tabı: bəyənilən postlara (profil postu və ana lent) şərh yaz. */
     var lkCmPost: Boolean
         get() = gb("lkCmPost", false); set(v) = sb("lkCmPost", v)
+    /** STORY tabı: hər istifadəçinin storisinə baxdıqdan sonra 1-ci postunu bəyən / şərh yaz. */
+    var stpOn: Boolean get() = gb("stpOn", false); set(v) = sb("stpOn", v)
+    var stpComment: Boolean get() = gb("stpComment", false); set(v) = sb("stpComment", v)
+    var stpPhoto: Boolean get() = gb("stpPhoto", true); set(v) = sb("stpPhoto", v)
+    var stpVideo: Boolean get() = gb("stpVideo", true); set(v) = sb("stpVideo", v)
+    var stpReel: Boolean get() = gb("stpReel", true); set(v) = sb("stpReel", v)
+
+    /** LIKE tabı: bəyənilən postun altındakı şərhləri də bəyən. */
+    var lkCmLike: Boolean get() = gb("lkCmLike", false); set(v) = sb("lkCmLike", v)
+    var lkCmLikes: Int get() = gi("lkCmLikes", 3); set(v) = si("lkCmLikes", v)
+    @Volatile var lkCmLiked = 0
+
+    // ---------- Story/Like tabının hashtag mənbəyi ayarları (o = "story" | "like") ----------
+    fun tcB(o: String, k: String, d: Boolean) = gb("tc_${o}_$k", d)
+    fun setTcB(o: String, k: String, v: Boolean) = sb("tc_${o}_$k", v)
+    fun tcI(o: String, k: String, d: Int) = gi("tc_${o}_$k", d)
+    fun setTcI(o: String, k: String, v: Int) = si("tc_${o}_$k", v)
+    fun tcS(o: String, k: String, d: String) = gs("tc_${o}_$k", d)
+    fun setTcS(o: String, k: String, v: String) = ss("tc_${o}_$k", v)
+
+    // ---------- Story/Like tabında təsadüfi vaxtlarda follow (key: "story" | "like") ----------
+    fun fgOn(k: String) = gb("fgOn_$k", false)
+    fun setFgOn(k: String, v: Boolean) = sb("fgOn_$k", v)
+    fun fgGender(k: String) = gs("fgGender_$k", "all")
+    fun setFgGender(k: String, v: String) = ss("fgGender_$k", v)
+    fun fgOpen(k: String) = gb("fgOpen_$k", true)
+    fun setFgOpen(k: String, v: Boolean) = sb("fgOpen_$k", v)
+    fun fgPrivate(k: String) = gb("fgPrivate_$k", true)
+    fun setFgPrivate(k: String, v: Boolean) = sb("fgPrivate_$k", v)
+    fun fgMin(k: String) = gi("fgMin_$k", 4)
+    fun setFgMin(k: String, v: Int) = si("fgMin_$k", v)
+    fun fgMax(k: String) = gi("fgMax_$k", 8)
+    fun setFgMax(k: String, v: Int) = si("fgMax_$k", v)
+
     @Volatile var engComment = false
     @Volatile var cmDone = 0
     @Volatile var cmFail = 0

@@ -49,6 +49,8 @@ class FollowService : AccessibilityService() {
         Store.init(this)
         StoryStore.init(this)
         EngageStore.init(this)
+        Notice.init(this)
+        Feat.init(this)
         Requests.init(this)
         Accounts.init(this)
         instance = this
@@ -99,6 +101,45 @@ class FollowService : AccessibilityService() {
         if (!Store.brOn || Store.state != "running" || !browseBot.due()) { normal(); return }
         browseBot.run(origin, resume ?: normal)
     }
+
+    /**
+     * Story/Like/Hashtag işində təsadüfi vaxtlarda follow. Vaxt gəlməyibsə və ya növbə boşdursa dərhal [next].
+     * Follow bitəndə (və ya məhdudiyyətə düşəndə) əsas iş yenidən qurulub [next] çağırılır.
+     */
+    internal fun followGate(key: String, next: (Boolean) -> Unit) {
+        if (!StoryStore.fgOn(key) || Store.state != "running" || StoryStore.eng || Feat.locked("follow") ||
+            !FollowGate.due(key) || FollowGate.size() == 0) { next(false); return }
+        val name = FollowGate.take()
+        if (name == null) { next(false); return }
+        val prevMode = Store.mode
+        val prevLike = StoryStore.likeMode
+        val ch = Triple(chainStarter, chainLinks, chainIdx)
+        if (!EngageStore.fvSaved) {
+            EngageStore.fvG = Store.gender; EngageStore.fvO = Store.allowOpen; EngageStore.fvP = Store.allowPrivate
+            EngageStore.fvSaved = true
+        }
+        Store.gender = StoryStore.fgGender(key); Store.allowOpen = StoryStore.fgOpen(key); Store.allowPrivate = StoryStore.fgPrivate(key)
+        DiagLog.log(secName(), "təsadüfi follow: @$name (cins=${Store.gender} açıq=${Store.allowOpen} qapalı=${Store.allowPrivate})")
+        val back = {
+            if (EngageStore.fvSaved) {
+                Store.gender = EngageStore.fvG; Store.allowOpen = EngageStore.fvO; Store.allowPrivate = EngageStore.fvP
+                EngageStore.fvSaved = false
+            }
+            chainStarter = ch.first; chainLinks = ch.second; chainIdx = ch.third
+            StoryStore.likeMode = prevLike
+            Store.mode = prevMode; Store.state = "running"
+            keepAwake(true)
+            Store.version++
+            FollowGate.followed(key)
+            next(true)
+        }
+        afterFinish = { back() }
+        softAbort = { afterFinish = null; back() }
+        status("Təsadüfi follow: @$name")
+        startFollowNames(listOf(name))
+    }
+
+    private fun status(s: String) { Store.statusText = s; Store.version++ }
 
     /** Post siyahısı toplandıqdan sonra follow əvəzinə mesaj göndərməyə keçmək üçün. */
     @Volatile internal var sendCb: ((List<String>) -> Unit)? = null
@@ -209,6 +250,8 @@ class FollowService : AccessibilityService() {
         if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
         queue = null
         sessionDone = 0; batch = 0; failStreak = 0
+        if (Feat.locked("like")) return "Bəyənmə funksiyası məhdudiyyət səbəbilə kilidlidir (qalan ${Feat.leftText("like")}). Bildiriş qutusundan aça bilərsiniz"
+        FollowGate.reset()
         StoryStore.likeMode = true
         StoryStore.lkUsers = 0; StoryStore.lkSeen = 0; StoryStore.lkStoryLiked = 0
         StoryStore.lkPostLiked = 0; StoryStore.lkFails = 0
@@ -221,6 +264,7 @@ class FollowService : AccessibilityService() {
 
     fun startStories(): String? {
         if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
+        FollowGate.reset()
         StoryStore.likeMode = false
         queue = null
         sessionDone = 0; batch = 0; failStreak = 0
@@ -319,6 +363,7 @@ class FollowService : AccessibilityService() {
         browseBot.reset()
         chainStarter = null; chainLinks = emptyList()
         afterFinish = null
+        softAbort = null
         engRef?.halt()
         StoryStore.likeMode = false
         sendCb = null; StoryStore.smActive = false; StoryStore.eng = false
@@ -369,6 +414,11 @@ class FollowService : AccessibilityService() {
         browseBot.reset()
         StoryStore.likeMode = false
         DiagLog.log(secName(), "DAYANDI: $msg")
+        run {
+            val low = msg.lowercase()
+            if (low.contains("xəta") || low.contains("məhdud") || low.contains("açılmadı") || low.contains("tapılmadı") ||
+                low.contains("quraşdırılmayıb") || low.contains("təhlükəsiz")) Notice.add("xəta", msg)
+        }
         sendCb = null; StoryStore.smActive = false; StoryStore.eng = false
         h.removeCallbacksAndMessages(null)
         lastTask = null
@@ -609,6 +659,7 @@ class FollowService : AccessibilityService() {
     }
 
     internal fun tapAt(node: AccessibilityNodeInfo) {
+        Feat.guess(node.contentDescription, node.text)
         val r = android.graphics.Rect()
         node.getBoundsInScreen(r)
         if (r.width() <= 0 || r.height() <= 0) return
@@ -1155,7 +1206,60 @@ class FollowService : AccessibilityService() {
         } else goNext()
     }
 
+    /** Alt-iş (follow dəstəsi) məhdudiyyətə düşəndə çağırılır: alt-işi bitirib əsas işə qaytarır. */
+    @Volatile internal var softAbort: (() -> Unit)? = null
+    private val softHits = ArrayList<Long>()
+
+    private fun dismissBlockDialog() {
+        val root = rootInActiveWindow
+        if (root != null) {
+            val words = setOf("ok", "dismiss", "tamam", "okay", "got it", "bağla", "close", "təsdiq")
+            for (n in Screen.ordered(root)) {
+                val t = Screen.norm(n.text); val d = Screen.norm(n.contentDescription)
+                if (t in words || d in words) {
+                    var c: AccessibilityNodeInfo? = n
+                    while (c != null && !c.isClickable) c = c.parent
+                    if (c != null) { c.performAction(AccessibilityNodeInfo.ACTION_CLICK); return }
+                }
+            }
+        }
+        performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+    }
+
+    /**
+     * Instagram məhdudiyyət göstərəndə: yalnız səbəb olan funksiya (follow, şərh, şərh bəyənmə...) kilidlənir
+     * və qalan işlər davam edir. Əsas iş özü məhdudiyyətə düşübsə (məs. Like tabında bəyənmə) hər şey dayanır.
+     */
     internal fun safetyStop() {
+        var f = Feat.recent()
+        val sec = Notice.section()
+        val inGate = softAbort != null
+        if (f.isEmpty() && inGate) f = "follow"
+        val primary = !inGate && (f.isEmpty() || f == "story" || f == "dm" || (f == "like" && Store.mode != "act"))
+        val now = System.currentTimeMillis()
+        softHits.removeAll { now - it > 90_000L }
+        softHits.add(now)
+        val soft = !primary && f.isNotEmpty() && softHits.size <= 4 &&
+            (inGate || Store.mode == "act" || (Store.mode in setOf("story", "tag") && f in setOf("follow", "comment", "cmlike")))
+        if (soft) {
+            Feat.lock(f)
+            Notice.add("blok", "${Feat.label(f)} məhdudiyyəti gəldi. Bu funksiya ${Feat.leftText(f)} dayandırıldı, digər funksiyalar davam edir.", sec)
+            DiagLog.log(secName(), "MƏHDUDİYYƏT: ${Feat.label(f)} kilidləndi, iş davam edir")
+            dismissBlockDialog()
+            val cb = softAbort
+            if (cb != null) {
+                softAbort = null
+                h.removeCallbacksAndMessages(null); lastTask = null; queue = null
+                schedule(2500) { cb() }
+            } else {
+                val t = lastTask
+                schedule(2500) { t?.invoke() }
+            }
+            return
+        }
+        if (f.isNotEmpty()) Feat.lock(f)
+        Notice.add("blok", "Instagram məhdudiyyət göstərdi" + (if (f.isNotEmpty()) " (${Feat.label(f)})" else "") +
+            ". İş dayandırıldı. Bir neçə saat gözləyin.", sec)
         pause()
         Store.statusText = "Instagram məhdudiyyət göstərdi — dayandırıldı. Bir neçə saat gözləyin."
         Store.version++
@@ -1199,6 +1303,7 @@ class FollowService : AccessibilityService() {
     }
 
     internal fun clickNode(node: AccessibilityNodeInfo) {
+        Feat.guess(node.contentDescription, node.text)
         var n: AccessibilityNodeInfo? = node
         while (n != null && !n.isClickable) n = n.parent
         n?.performAction(AccessibilityNodeInfo.ACTION_CLICK)

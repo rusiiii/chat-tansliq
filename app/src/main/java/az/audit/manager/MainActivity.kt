@@ -101,6 +101,8 @@ class MainActivity : Activity() {
         Store.init(this)
         StoryStore.init(this)
         EngageStore.init(this)
+        Notice.init(this)
+        Feat.init(this)
         Requests.init(this)
         Accounts.init(this)
         setContentView(R.layout.activity_main)
@@ -140,6 +142,8 @@ class MainActivity : Activity() {
         bindBrowse()
         bindTag()
         bindEngage()
+        bindTabExtras()
+        bindInbox()
         bindShell()
         showTab("home")
     }
@@ -147,7 +151,7 @@ class MainActivity : Activity() {
     private val featureTitles = mapOf(
         "follow" to "Follow", "story" to "Story izlə", "like" to "Like",
         "rec" to "Qeyd", "unf" to "Unfollow", "dm" to "Mesaj", "tag" to "Hashtag", "act" to "Etkileşim",
-        "report" to "Hesabat", "settings" to "Ayarlar"
+        "report" to "Hesabat", "settings" to "Ayarlar", "inbox" to "Bildiriş qutusu"
     )
 
     private fun applyShell(t: String) {
@@ -155,13 +159,15 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.secHome).visibility = if (home) View.VISIBLE else View.GONE
         findViewById<View>(R.id.secReport).visibility = if (t == "report") View.VISIBLE else View.GONE
         findViewById<View>(R.id.secSettings).visibility = if (t == "settings") View.VISIBLE else View.GONE
+        if (::secInbox.isInitialized) secInbox.visibility = if (t == "inbox") View.VISIBLE else View.GONE
         findViewById<View>(R.id.headerHome).visibility = if (home) View.VISIBLE else View.GONE
         findViewById<View>(R.id.secBar).visibility = if (home) View.GONE else View.VISIBLE
         findViewById<TextView>(R.id.tvBarTitle).text = featureTitles[t] ?: ""
-        val sel = when (t) { "report" -> "rep"; "settings" -> "set"; else -> "home" }
+        val sel = when (t) { "report" -> "rep"; "settings" -> "set"; "inbox" -> "inb"; else -> "home" }
         for ((k, ids) in listOf(
             "home" to (R.id.navHomeIc to R.id.navHomeTx),
             "rep" to (R.id.navRepIc to R.id.navRepTx),
+            "inb" to (R.id.navInbIc to R.id.navInbTx),
             "set" to (R.id.navSetIc to R.id.navSetTx)
         )) {
             val c = if (k == sel) 0xFFFF4F9A.toInt() else 0xFFB4AACF.toInt()
@@ -181,6 +187,7 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.tileSet).setOnClickListener { showTab("settings") }
         findViewById<View>(R.id.navHome).setOnClickListener { showTab("home") }
         findViewById<View>(R.id.navRep).setOnClickListener { showTab("report") }
+        findViewById<View>(R.id.navInb).setOnClickListener { Notice.markAllRead(); showTab("inbox"); inboxUi?.refresh(true) }
         findViewById<View>(R.id.navSet).setOnClickListener { showTab("settings") }
         findViewById<View>(R.id.navAbout).setOnClickListener {
             android.app.AlertDialog.Builder(this)
@@ -225,6 +232,8 @@ class MainActivity : Activity() {
 
     private lateinit var secTag: LinearLayout
     private lateinit var secEng: LinearLayout
+    private lateinit var secInbox: LinearLayout
+    private var inboxUi: InboxUi? = null
     private var engUi: EngageUi? = null
     private lateinit var tvTgStatus: TextView
     private lateinit var tvTgStats: TextView
@@ -338,6 +347,69 @@ class MainActivity : Activity() {
     }
 
     /** Yeni tab: Etkileşim (seans idarəçisi). Bütün məzmun EngageUi komponentindədir. */
+    /** Story və Like tablarına yeni kartlar (təsadüfi follow, hashtag, şərh bəyənmə). */
+    private fun bindTabExtras() {
+        run {
+            val a = findViewById<View>(R.id.tvSStatus)
+            val p = a.parent as ViewGroup
+            var idx = p.indexOfChild(a)
+            idx = TabExtras.firstPostCard(this, p, idx)
+            idx = TabExtras.tagCard(this, p, idx, "story") { tagTabStart("story") }
+            TabExtras.followCard(this, p, idx, "story")
+        }
+        run {
+            val a = findViewById<View>(R.id.tvLStatus)
+            val p = a.parent as ViewGroup
+            var idx = p.indexOfChild(a)
+            idx = TabExtras.cmLikeCard(this, p, idx)
+            idx = TabExtras.tagCard(this, p, idx, "like") { tagTabStart("like") }
+            TabExtras.followCard(this, p, idx, "like")
+        }
+    }
+
+    private fun tagTabStart(origin: String) {
+        if (!accessibilityOn()) {
+            toast("Əvvəlcə Giriş xidmətini aktiv edin")
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        val s = service()
+        if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
+        if (Store.state == "paused") { s.resume(); return }
+        if (Store.state == "running") { toast("Artıq işləyir"); return }
+        if (StoryStore.tcS(origin, "text", "").isBlank()) { toast("Hashtag adı yazın"); return }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Başlasın?")
+            .setMessage("Seçilmiş əməliyyatlar hashtag postlarında işləyəcək. Instagram çox sürətli və ya eyni hərəkətləri spam sayıb məhdudiyyət qoya bilər; sayı az, gözləməni uzun saxlayın.")
+            .setNegativeButton("Ləğv et", null)
+            .setPositiveButton("Başla") { _, _ ->
+                FollowGate.reset()
+                s.withAccount {
+                    val err = s.tagBot.start(origin)
+                    if (err != null) toast(err)
+                }
+            }
+            .show()
+    }
+
+    private fun bindInbox() {
+        val rep = findViewById<View>(R.id.secReport)
+        val parent = rep.parent as ViewGroup
+        secInbox = LinearLayout(this)
+        secInbox.orientation = LinearLayout.VERTICAL
+        secInbox.visibility = View.GONE
+        parent.addView(secInbox, parent.indexOfChild(rep) + 1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        inboxUi = InboxUi(this, secInbox)
+        inboxUi?.build()
+    }
+
+    private fun updateInboxBadge() {
+        val n = Notice.unread()
+        val b = findViewById<TextView>(R.id.navInbBadge)
+        if (n > 0) { b.text = if (n > 99) "99+" else n.toString(); b.visibility = View.VISIBLE } else b.visibility = View.GONE
+        if (::secInbox.isInitialized && secInbox.visibility == View.VISIBLE) { inboxUi?.refresh(); if (n > 0) Notice.markAllRead() }
+    }
+
     private fun bindEngage() {
         val tileSet = findViewById<View>(R.id.tileSet)
         val row = tileSet.parent as LinearLayout
@@ -1019,6 +1091,7 @@ class MainActivity : Activity() {
         if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
         if (Store.state == "paused") { s.resume(); return }
         if (Store.state == "running") { toast("Artıq işləyir"); return }
+        if (Feat.locked("follow")) { toast("Follow məhdudiyyət səbəbilə kilidlidir (qalan ${Feat.leftText("follow")}). Bildiriş qutusundan aça bilərsiniz"); return }
 
         val links = lbFollow.links()
         Store.lastLink = links.firstOrNull() ?: ""
@@ -1263,6 +1336,7 @@ class MainActivity : Activity() {
 
         // like
         engUi?.refresh()
+        updateInboxBadge()
         if (::tvTgStatus.isInitialized) {
             tvTgStatus.text = if (Store.mode == "tag" || Store.state == "idle") st else "Başqa bölmə işləyir"
             tvTgStats.text = "Post: ${StoryStore.tgPosts} · bəyənmə: ${StoryStore.tgLiked} · şərh: ${StoryStore.cmDone}/${StoryStore.cmDone + StoryStore.cmFail} · sahib stori: ${StoryStore.tgStories} · şərh bəyənmə: ${StoryStore.tgCmLiked} · toplanan ad: ${StoryStore.tgNames} · adamla iş: ${StoryStore.tgPeopleDone}"

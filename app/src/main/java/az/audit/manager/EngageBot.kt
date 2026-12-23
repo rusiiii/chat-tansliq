@@ -51,10 +51,10 @@ class EngageBot(private val svc: FollowService) {
     private fun nextLink(): String? = parseLinks().firstOrNull { !EngageStore.linkDone(it) }
 
     private fun templatesOk() = StoryStore.cmList().isNotEmpty()
-    private fun likeOk() = EngageStore.tsCount("tsLike", H) < EngageStore.capLikeH && EngageStore.tsCount("tsLike", D) < EngageStore.capLikeD
-    private fun cmOk() = templatesOk() && EngageStore.tsCount("tsCm", H) < EngageStore.capCmH && EngageStore.tsCount("tsCm", D) < EngageStore.capCmD
-    private fun stOk() = EngageStore.tsCount("tsSt", H) < EngageStore.capStH
-    private fun folRoom(): Int = minOf(
+    private fun likeOk() = !Feat.locked("like") && EngageStore.tsCount("tsLike", H) < EngageStore.capLikeH && EngageStore.tsCount("tsLike", D) < EngageStore.capLikeD
+    private fun cmOk() = !Feat.locked("comment") && templatesOk() && EngageStore.tsCount("tsCm", H) < EngageStore.capCmH && EngageStore.tsCount("tsCm", D) < EngageStore.capCmD
+    private fun stOk() = !Feat.locked("story") && EngageStore.tsCount("tsSt", H) < EngageStore.capStH
+    private fun folRoom(): Int = if (Feat.locked("follow")) 0 else minOf(
         EngageStore.capFolH - EngageStore.tsCount("tsFol", H),
         EngageStore.capFolD - EngageStore.tsCount("tsFol", D)
     )
@@ -413,11 +413,23 @@ class EngageBot(private val svc: FollowService) {
         waitingSub = true
         applyFollowFilters()
         svc.afterFinish = { subDone(true) }
+        svc.softAbort = {
+            if (waitingSub && active) {
+                waitingSub = false
+                svc.afterFinish = null
+                restoreFollowFilters()
+                Store.mode = "act"; Store.state = "running"
+                svc.keepAwake(true)
+                log("follow məhdudiyyətə düşdü, kilidləndi; seans digər fəaliyyətlərlə davam edir")
+                afterAction("follow", true, "")
+            }
+        }
         svc.startFollowNames(batch)
         if (Store.state != "running") {
             // follow başlaya bilmədi
             restoreFollowFilters()
             svc.afterFinish = null
+            svc.softAbort = null
             waitingSub = false
             Store.mode = "act"; Store.state = "running"
             afterAction("follow", false, "follow başlamadı: ${Store.statusText}")
@@ -428,6 +440,7 @@ class EngageBot(private val svc: FollowService) {
         if (!waitingSub || !active) return
         waitingSub = false
         svc.afterFinish = null
+        svc.softAbort = null
         restoreFollowFilters()
         val low = Store.statusText.lowercase()
         val bad = !ok || low.contains("məhdud")

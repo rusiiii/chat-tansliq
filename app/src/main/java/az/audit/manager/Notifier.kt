@@ -73,6 +73,30 @@ object Notifier {
     }
 
     fun reset() { lastKey = "" }
+
+    /** Məhdudiyyət/problem olanda ayrıca (səsli) bildiriş: proqramı açmadan xəbər olsun. */
+    @Suppress("DEPRECATION")
+    fun alert(ctx: Context, text: String) {
+        try {
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= 26) {
+                nm.createNotificationChannel(NotificationChannel("auditoriya_alert", "Xəbərdarlıqlar", NotificationManager.IMPORTANCE_DEFAULT))
+            }
+            val open = PendingIntent.getActivity(
+                ctx, 5, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, "auditoriya_alert") else Notification.Builder(ctx)
+            b.setSmallIcon(R.drawable.ic_group)
+                .setContentTitle("Auditoriya İdarəsi · Bildiriş")
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setAutoCancel(true)
+                .setContentIntent(open)
+            nm.notify(4712, b.build())
+        } catch (e: Exception) {
+        }
+    }
 }
 
 class NotifReceiver : BroadcastReceiver() {
