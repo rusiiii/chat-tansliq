@@ -48,6 +48,9 @@ object TabExtras {
         c.check("Postu bəyənənləri siyahıya al", { b("flLikers", true) }, { sb("flLikers", it) })
         c.check("Şərh yazanları siyahıya al", { b("flComm", true) }, { sb("flComm", it) })
         c.single("Hər postdan neçə nəfər", i("perPost", 10)) { si("perPost", it.coerceIn(1, 100)) }
+        c.text("Siyahıdan hansı adamlar götürülsün:", 13f, "#D0D0DC", top = 10)
+        c.radio(listOf("all" to "Fərq etməz, hamısı (storisi olan və olmayan)", "story" to "Yalnız storisi olanlar (storisizlər götürülmür)"),
+            if (b("onlyStory", false)) "story" else "all") { sb("onlyStory", it == "story") }
         c.check("Şərhləri bəyən", { b("cmLike", false) }, { sb("cmLike", it) })
         c.single("Neçə şərh bəyənilsin", i("cmLikes", 5)) { si("cmLikes", it.coerceIn(1, 30)) }
         c.text("Siyahıdakı hər adam üçün:", 13f, "#D0D0DC", top = 10)

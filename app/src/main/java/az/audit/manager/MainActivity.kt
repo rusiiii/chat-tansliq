@@ -319,6 +319,9 @@ class MainActivity : Activity() {
         c2b.check("Postu bəyənənləri siyahıya al", { StoryStore.tgFlLikers }, { StoryStore.tgFlLikers = it })
         c2b.check("Şərh yazanları siyahıya al", { StoryStore.tgFlComm }, { StoryStore.tgFlComm = it })
         c2b.single("Hər postdan neçə nəfər toplansın", StoryStore.tgPerPost) { StoryStore.tgPerPost = it.coerceIn(1, 100) }
+        c2b.text("Siyahıdan hansı adamlar götürülsün:", 13f, "#D0D0DC", top = 10)
+        c2b.radio(listOf("all" to "Fərq etməz, hamısı (storisi olan və olmayan)", "story" to "Yalnız storisi olanlar (storisizlər götürülmür)"),
+            if (StoryStore.tgOnlyStory) "story" else "all") { StoryStore.tgOnlyStory = (it == "story") }
         c2b.check("Şərh yazanların şərhlərini bəyən", { StoryStore.tgCmLike }, { StoryStore.tgCmLike = it })
         c2b.single("Hər postda neçə şərh bəyənilsin", StoryStore.tgCmLikes) { StoryStore.tgCmLikes = it.coerceIn(1, 30) }
 
@@ -1314,6 +1317,8 @@ class MainActivity : Activity() {
             "FOLLOW\nUğurlu: ${Store.okCount}, uğursuz: ${Store.failCount}, bu gün: ${Store.dailyCount()}\n\n" +
             "STORİ\nİstifadəçi: ${StoryStore.users}, baxılan: ${StoryStore.seenTotal}, bəyənmə: ${StoryStore.likedTotal}, şərh: ${StoryStore.commentedTotal}\n\n" +
             "LIKE\nİstifadəçi: ${StoryStore.lkUsers}, post bəyənmə: ${StoryStore.lkPostLiked}, stori bəyənmə: ${StoryStore.lkStoryLiked}/${StoryStore.lkSeen}, problem: ${StoryStore.lkFails}\n\n" +
+            "HASHTAG\nPost: ${StoryStore.tgPosts}, bəyənmə: ${StoryStore.tgLiked}, şərh: ${StoryStore.cmDone}, şərh bəyənmə: ${StoryStore.tgCmLiked}, " +
+            "toplanan ad: ${StoryStore.tgNames}, storisiz keçilən: ${StoryStore.tgNoStory}, sahib stori: ${StoryStore.tgStories}, adamla iş: ${StoryStore.tgPeopleDone}\n\n" +
             "UNFOLLOW\nÇıxarılan: ${StoryStore.ufDone}, problem: ${StoryStore.ufFail}\n\n" +
             "MESAJ GÖNDƏR\nGöndərilən: ${StoryStore.smDone}, keçilən: ${StoryStore.smSkip}, problem: ${StoryStore.smFail}, ümumi yazılan: ${StoryStore.smSentCount()}\n\n" +
             "MESAJ SİL\nSilinən: ${StoryStore.dmDone}, qorunan: ${StoryStore.dmSkip}, problem: ${StoryStore.dmFail}\n\n" +
@@ -1339,7 +1344,7 @@ class MainActivity : Activity() {
         updateInboxBadge()
         if (::tvTgStatus.isInitialized) {
             tvTgStatus.text = if (Store.mode == "tag" || Store.state == "idle") st else "Başqa bölmə işləyir"
-            tvTgStats.text = "Post: ${StoryStore.tgPosts} · bəyənmə: ${StoryStore.tgLiked} · şərh: ${StoryStore.cmDone}/${StoryStore.cmDone + StoryStore.cmFail} · sahib stori: ${StoryStore.tgStories} · şərh bəyənmə: ${StoryStore.tgCmLiked} · toplanan ad: ${StoryStore.tgNames} · adamla iş: ${StoryStore.tgPeopleDone}"
+            tvTgStats.text = "Post: ${StoryStore.tgPosts} · bəyənmə: ${StoryStore.tgLiked} · şərh: ${StoryStore.cmDone}/${StoryStore.cmDone + StoryStore.cmFail} · sahib stori: ${StoryStore.tgStories} · şərh bəyənmə: ${StoryStore.tgCmLiked} · toplanan ad: ${StoryStore.tgNames} · storisiz keçilən: ${StoryStore.tgNoStory} · adamla iş: ${StoryStore.tgPeopleDone}"
         }
         findViewById<TextView>(R.id.tvLStatus).text = if (Store.mode == "story" || Store.state == "idle") st else "Follow bölməsi işləyir"
         findViewById<TextView>(R.id.tvLUsers).text = "${StoryStore.lkUsers}\nİstifadəçi"
@@ -1493,7 +1498,10 @@ class MainActivity : Activity() {
                     val sum = "mənbə=${StoryStore.source}, istifadəçi=${StoryStore.users}, " +
                         "baxılan=${StoryStore.seenTotal}, bəyənmə=${StoryStore.likedTotal}, " +
                         "şərh=${StoryStore.commentedTotal}, problem=${StoryStore.actionFails}, " +
-                        "şərhbəyənmə=${StoryStore.commentLikesOk}/${StoryStore.commentLikesTried}"
+                        "şərhbəyənmə=${StoryStore.commentLikesOk}/${StoryStore.commentLikesTried}, " +
+                        "hashtag: post=${StoryStore.tgPosts}, bəyənmə=${StoryStore.tgLiked}, şərh=${StoryStore.cmDone}, " +
+                        "şərhbəyənmə=${StoryStore.tgCmLiked}, ad=${StoryStore.tgNames}, storisiz=${StoryStore.tgNoStory}, " +
+                        "sahibstori=${StoryStore.tgStories}, adamlaiş=${StoryStore.tgPeopleDone}"
                     writeTo(uri, DiagLog.report("story", Store.statusText, sum))
                     toast("Diaqnostika faylı saxlanıldı")
                 }

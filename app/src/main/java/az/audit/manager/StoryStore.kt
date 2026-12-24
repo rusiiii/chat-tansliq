@@ -271,6 +271,8 @@ object StoryStore {
     var tgPPostCmt: Boolean get() = gb("tgPPostCmt", false); set(v) = sb("tgPPostCmt", v)
     var tgPMsg: Boolean get() = gb("tgPMsg", false); set(v) = sb("tgPMsg", v)
     var tgPplMax: Int get() = gi("tgPplMax", 30); set(v) = si("tgPplMax", v)
+    var tgOnlyStory: Boolean get() = gb("tgOnlyStory", false); set(v) = sb("tgOnlyStory", v)
+    @Volatile var tgNoStory = 0
     @Volatile var tgCmLiked = 0
     @Volatile var tgPeopleDone = 0
     @Volatile var engStoryCmt = false

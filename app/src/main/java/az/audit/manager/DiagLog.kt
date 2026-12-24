@@ -19,7 +19,7 @@ object DiagLog {
     fun log(section: String, msg: String) {
         val q = logs.getOrPut(section) { ArrayDeque() }
         q.addLast("${shortFmt.format(Date())} $msg")
-        while (q.size > 150) q.removeFirst()
+        while (q.size > 300) q.removeFirst()
     }
 
     @Synchronized
