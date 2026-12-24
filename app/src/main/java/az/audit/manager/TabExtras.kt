@@ -52,7 +52,7 @@ object TabExtras {
         c.radio(listOf("all" to "Fərq etməz, hamısı (storisi olan və olmayan)", "story" to "Yalnız storisi olanlar (storisizlər götürülmür)"),
             if (b("onlyStory", false)) "story" else "all") { sb("onlyStory", it == "story") }
         c.check("Şərhləri bəyən", { b("cmLike", false) }, { sb("cmLike", it) })
-        c.check("Siyahıya alınan şərh yazanların şərhini bəyən (limitsiz, bütün şərhlər)", { b("cmLikeCol", false) }, { sb("cmLikeCol", it) })
+        c.check("Postdakı BÜTÜN şərhləri bəyən (hər kəsin, limitsiz, storisi olub-olmamasından asılı olmayaraq)", { b("cmLikeCol", false) }, { sb("cmLikeCol", it) })
         c.single("Neçə şərh bəyənilsin", i("cmLikes", 5)) { si("cmLikes", it.coerceIn(1, 30)) }
         c.text("Siyahıdakı hər adam üçün:", 13f, "#D0D0DC", top = 10)
         c.check("Storisinə bax", { b("pStory", true) }, { sb("pStory", it) })

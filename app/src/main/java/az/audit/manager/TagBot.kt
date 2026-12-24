@@ -51,7 +51,7 @@ class TagBot(private val svc: FollowService) {
     private var c: TagCfg = TagCfg.load("tag")
     private var origin = "tag"
     private fun tagOpts() = PostOpts(
-        c.like, c.comment, c.flLikers, c.flComm || c.cmLikeCol,
+        c.like, c.comment, c.flLikers, c.flComm,
         c.cmLike || c.cmLikeCol, c.cmLikes, c.perPost
     )
     private var o: PostOpts = tagOpts()
@@ -116,7 +116,7 @@ class TagBot(private val svc: FollowService) {
             "sahib-stori=${c.story} sahib-follow=${c.follow} bəyənənlər=${c.flLikers} " +
             "şərhyazanlar=${c.flComm} şərhbəyən=${c.cmLike} adam: follow=${c.pFollow} " +
             "stori=${c.pStory}/${c.pStoryCmt} post=${c.pPost}/${c.pPostCmt} mesaj=${c.pMsg} " +
-            "şərhbəyən-siyahıdakı=${cmCol} siyahı=${if (storyOnly) "yalnız storisi olanlar" else "hamısı (stori fərq etməz)"} mənbə=$originKey")
+            "bütün-şərhləri-bəyən=${cmCol} siyahı=${if (storyOnly) "yalnız storisi olanlar" else "hamısı (stori fərq etməz)"} mənbə=$originKey")
         openItem()
         return null
     }
@@ -473,12 +473,19 @@ class TagBot(private val svc: FollowService) {
                 if (!o.cmLike || (!cmCol && liked >= o.cmLikes) || cmLikeFails >= 4 || Feat.locked("cmlike")) return false
                 val avs = Screen.commentAvatars(root, hh())
                 val r = Rect()
+                // siyahının real sərhədləri (yarımçıq/tam açıq pəncərədən asılı olmadan bütün görünən sətirlər bəyənilsin)
+                val lr = Rect()
+                val lst = sheetList(root)
+                lst?.getBoundsInScreen(lr)
+                val useList = lst != null && lr.height() > 300
                 for (n in Screen.ordered(root)) {
                     val d = Screen.norm(n.contentDescription)
                     val isLikeBtn = (d.contains("like comment") && !d.contains("unlike")) || (d.contains("yorumu beğenmek için dokun") && !d.contains("vazgeç"))
                     if (!isLikeBtn) continue
                     n.getBoundsInScreen(r)
-                    if (r.width() <= 0 || r.height() < 30 || r.centerY() < hh() * 0.16 || r.centerY() > hh() * 0.80) continue
+                    if (r.width() <= 0 || r.height() < 30) continue
+                    if (useList) { if (r.centerY() < lr.top + 40 || r.centerY() > lr.bottom - 40) continue }
+                    else if (r.centerY() < hh() * 0.16 || r.centerY() > hh() * 0.80) continue
                     val near = avs.minByOrNull { Math.abs(it.second - r.centerY()) }
                     val who = if (near != null && Math.abs(near.second - r.centerY()) < hh() * 0.09) near.first else "?"
                     val key = who + "|" + r.centerY() / 40
@@ -487,15 +494,14 @@ class TagBot(private val svc: FollowService) {
                     val rowBlocked = Screen.ordered(root).any { x ->
                         if (x == n) return@any false
                         val b = Rect(); x.getBoundsInScreen(b)
-                        Math.abs(b.centerY() - y) < 230 &&
+                        b.centerY() >= r.top - 8 && b.centerY() < r.top + 245 &&
                             (Rules.hasBlockedScript(x.text?.toString()) || Rules.hasBlockedScript(x.contentDescription?.toString()) ||
                                 Rules.isVerifiedLabel(x.text?.toString()) || Rules.isVerifiedLabel(x.contentDescription?.toString()))
                     }
                     if (rowBlocked || (who != "?" && Rules.hasBlockedScript(who))) { log("şərh keçildi (qadağa qaydası): @$who"); continue }
-                    if (cmCol && (who == "?" || !sink.contains(who))) continue
                     svc.tapAt(n)
                     liked++
-                    log("şərh bəyənilir: @$who ($liked/${o.cmLikes})")
+                    log("şərh bəyənilir: @$who ($liked/${if (cmCol) "hamısı" else o.cmLikes.toString()})")
                     later(2000) {
                         val rt = svc.rootInActiveWindow
                         var ok = false

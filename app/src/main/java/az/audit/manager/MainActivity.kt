@@ -323,7 +323,7 @@ class MainActivity : Activity() {
         c2b.radio(listOf("all" to "Fərq etməz, hamısı (storisi olan və olmayan)", "story" to "Yalnız storisi olanlar (storisizlər götürülmür)"),
             if (StoryStore.tgOnlyStory) "story" else "all") { StoryStore.tgOnlyStory = (it == "story") }
         c2b.check("Şərh yazanların şərhlərini bəyən", { StoryStore.tgCmLike }, { StoryStore.tgCmLike = it })
-        c2b.check("Siyahıya alınan şərh yazanların şərhini bəyən (limitsiz, bütün şərhlər)", { StoryStore.tgCmLikeCol }, { StoryStore.tgCmLikeCol = it })
+        c2b.check("Postdakı BÜTÜN şərhləri bəyən (hər kəsin, limitsiz, storisi olub-olmamasından asılı olmayaraq)", { StoryStore.tgCmLikeCol }, { StoryStore.tgCmLikeCol = it })
         c2b.single("Hər postda neçə şərh bəyənilsin", StoryStore.tgCmLikes) { StoryStore.tgCmLikes = it.coerceIn(1, 30) }
 
         val c2c = Card(this, secTag, 8)
