@@ -465,10 +465,12 @@ class TagBot(private val svc: FollowService) {
             var liked = 0
             val likedKeys = HashSet<String>()
             val wantNames = o.commenters
-            val maxScroll = rnd(3, 4) + (if (o.cmLike) 2 else 0) + (if (storyOnly && wantNames) 2 else 0)
+            val maxScroll = if (cmCol) 80 else rnd(3, 4) + (if (o.cmLike) 2 else 0) + (if (storyOnly && wantNames) 2 else 0)
+            val seenAll = HashSet<String>()
+            var idle = 0
             var stepRef: () -> Unit = {}
             fun likeOne(root: AccessibilityNodeInfo): Boolean {
-                if (!o.cmLike || liked >= o.cmLikes || cmLikeFails >= 4 || Feat.locked("cmlike")) return false
+                if (!o.cmLike || (!cmCol && liked >= o.cmLikes) || cmLikeFails >= 4 || Feat.locked("cmlike")) return false
                 val avs = Screen.commentAvatars(root, hh())
                 val r = Rect()
                 for (n in Screen.ordered(root)) {
@@ -519,10 +521,12 @@ class TagBot(private val svc: FollowService) {
                 val u = Screen.commentUsers(root, hh())
                 if (wantNames) for (nm in pick(u)) if (addPerson(nm, owner)) added++
                 StoryStore.tgNames = people.size
-                if (likeOne(root)) return
+                if (likeOne(root)) { idle = 0; return }
+                // siyahının sonu: yeni ad çıxmırsa (2 dəfə ardıcıl) skroll bitir
+                if (u.all.any { seenAll.add(it) }) idle = 0 else idle++
                 val needMore = (wantNames && added < o.perPost) ||
-                    (o.cmLike && liked < o.cmLikes && cmLikeFails < 4)
-                if (needMore && scrolls < maxScroll && u.all.isNotEmpty()) {
+                    (o.cmLike && (cmCol || liked < o.cmLikes) && cmLikeFails < 4 && !Feat.locked("cmlike"))
+                if (needMore && scrolls < maxScroll && u.all.isNotEmpty() && idle < 2) {
                     scrolls++
                     scrollSheet(root)
                     later(rnd(1600, 2400).toLong()) { step() }
