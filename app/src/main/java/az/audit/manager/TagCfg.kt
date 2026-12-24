@@ -13,13 +13,14 @@ class TagCfg(
     val pPost: Boolean, val pPostCmt: Boolean, val pMsg: Boolean, val pplMax: Int,
     val wMin: Int, val wMax: Int,
     val photo: Boolean, val video: Boolean, val reel: Boolean,
-    val onlyStory: Boolean = false
+    val onlyStory: Boolean = false,
+    val cmLikeCol: Boolean = false
 ) {
     companion object {
         val keys = listOf(
             "text", "count", "like", "comment", "story", "follow", "flLikers", "flComm", "perPost", "dMin", "dMax",
             "cmLike", "cmLikes", "pFollow", "pStory", "pStoryLike", "pStoryCmt", "pPost", "pPostCmt", "pMsg", "pplMax",
-            "wMin", "wMax", "photo", "video", "reel", "onlyStory"
+            "wMin", "wMax", "photo", "video", "reel", "onlyStory", "cmLikeCol"
         )
 
         fun load(o: String): TagCfg {
@@ -29,7 +30,7 @@ class TagCfg(
                 StoryStore.tgCmLike, StoryStore.tgCmLikes,
                 StoryStore.tgPFollow, StoryStore.tgPStory, true, StoryStore.tgPStoryCmt,
                 StoryStore.tgPPost, StoryStore.tgPPostCmt, StoryStore.tgPMsg, StoryStore.tgPplMax,
-                3, 7, true, true, true, StoryStore.tgOnlyStory
+                3, 7, true, true, true, StoryStore.tgOnlyStory, StoryStore.tgCmLikeCol
             )
             fun b(k: String, d: Boolean) = StoryStore.tcB(o, k, d)
             fun i(k: String, d: Int) = StoryStore.tcI(o, k, d)
@@ -39,7 +40,7 @@ class TagCfg(
                 b("cmLike", false), i("cmLikes", 5),
                 b("pFollow", false), b("pStory", true), b("pStoryLike", true), b("pStoryCmt", false),
                 b("pPost", o == "story" || o == "like"), b("pPostCmt", false), false, i("pplMax", 30),
-                i("wMin", 3), i("wMax", 7), b("photo", true), b("video", true), b("reel", true), b("onlyStory", false)
+                i("wMin", 3), i("wMax", 7), b("photo", true), b("video", true), b("reel", true), b("onlyStory", false), b("cmLikeCol", false)
             )
         }
     }

@@ -30,6 +30,8 @@ class TagBot(private val svc: FollowService) {
     private var cmLikeFails = 0
     /** true = siyahıdan yalnız storisi olan adamlar götürülür (yalnız hashtag axınında). */
     private var storyOnly = false
+    /** true = şərh yalnız siyahıya alınan (qeydiyyata düşən) şərh yazanın şərhi üçün bəyənilir. */
+    private var cmCol = false
 
     /** Bir postda nə ediləcək (Hashtag tabı və Etkileşim modulu eyni kodu işlədir). */
     class PostOpts(
@@ -49,8 +51,8 @@ class TagBot(private val svc: FollowService) {
     private var c: TagCfg = TagCfg.load("tag")
     private var origin = "tag"
     private fun tagOpts() = PostOpts(
-        c.like, c.comment, c.flLikers, c.flComm,
-        c.cmLike, c.cmLikes, c.perPost
+        c.like, c.comment, c.flLikers, c.flComm || c.cmLikeCol,
+        c.cmLike || c.cmLikeCol, c.cmLikes, c.perPost
     )
     private var o: PostOpts = tagOpts()
     private var sink: MutableSet<String> = people
@@ -91,7 +93,7 @@ class TagBot(private val svc: FollowService) {
         items = c.text.split(',', '\n', ';').map { it.trim().removePrefix("#").trim() }.filter { it.isNotEmpty() }
         if (items.isEmpty()) return "Hashtag yazın (məs: baku)"
         val src = c.flLikers || c.flComm
-        if (!(c.like || c.story || c.follow || c.comment || src || c.cmLike)) {
+        if (!(c.like || c.story || c.follow || c.comment || src || c.cmLike || c.cmLikeCol)) {
             return "Ən azı bir əməliyyat seçin"
         }
         if (personActions() && !src) return "Adamlarla iş üçün \"Siyahıya al\" bölməsində bəyənənləri və/və ya şərh yazanları seçin"
@@ -99,7 +101,7 @@ class TagBot(private val svc: FollowService) {
             return "Şərh üçün Ayarlar-da ən azı bir şablon yazın"
         }
         if (c.pMsg && StoryStore.smMessages().isEmpty()) return "Mesaj üçün MESAJ tabında mətn yazın"
-        sec = if (originKey == "tag") "tag" else "story"; sink = people; o = tagOpts(); storyOnly = c.onlyStory
+        sec = if (originKey == "tag") "tag" else "story"; sink = people; o = tagOpts(); storyOnly = c.onlyStory; cmCol = c.cmLikeCol
         idx = 0; postsDone = 0; cmLikeFails = 0
         keys.clear(); owners.clear(); people.clear(); seenNoStory.clear()
         StoryStore.tgPosts = 0; StoryStore.tgLiked = 0; StoryStore.tgStories = 0; StoryStore.tgNames = 0
@@ -114,7 +116,7 @@ class TagBot(private val svc: FollowService) {
             "sahib-stori=${c.story} sahib-follow=${c.follow} bəyənənlər=${c.flLikers} " +
             "şərhyazanlar=${c.flComm} şərhbəyən=${c.cmLike} adam: follow=${c.pFollow} " +
             "stori=${c.pStory}/${c.pStoryCmt} post=${c.pPost}/${c.pPostCmt} mesaj=${c.pMsg} " +
-            "siyahı=${if (storyOnly) "yalnız storisi olanlar" else "hamısı (stori fərq etməz)"} mənbə=$originKey")
+            "şərhbəyən-siyahıdakı=${cmCol} siyahı=${if (storyOnly) "yalnız storisi olanlar" else "hamısı (stori fərq etməz)"} mənbə=$originKey")
         openItem()
         return null
     }
@@ -488,6 +490,7 @@ class TagBot(private val svc: FollowService) {
                                 Rules.isVerifiedLabel(x.text?.toString()) || Rules.isVerifiedLabel(x.contentDescription?.toString()))
                     }
                     if (rowBlocked || (who != "?" && Rules.hasBlockedScript(who))) { log("şərh keçildi (qadağa qaydası): @$who"); continue }
+                    if (cmCol && (who == "?" || !sink.contains(who))) continue
                     svc.tapAt(n)
                     liked++
                     log("şərh bəyənilir: @$who ($liked/${o.cmLikes})")
@@ -620,7 +623,7 @@ class TagBot(private val svc: FollowService) {
 
     /** Like tabı: hazırda açıq postun (profil postu və ya ana lent sətri [y]) altındakı şərhlərdən [n] dənəsini bəyənir. */
     fun likeCommentsHere(n: Int, y: Int, done: () -> Unit) {
-        sec = svc.secName(); sink = LinkedHashSet(); cmLikeFails = 0; storyOnly = false
+        sec = svc.secName(); sink = LinkedHashSet(); cmLikeFails = 0; storyOnly = false; cmCol = false
         o = PostOpts(false, false, false, false, true, n.coerceIn(1, 30), 0)
         val root = svc.rootInActiveWindow
         if (root == null) { done(); return }
@@ -648,7 +651,7 @@ class TagBot(private val svc: FollowService) {
 
     /** Etkileşim modulu: bir post linkini açıb seçilmiş əməliyyatları edir. */
     fun actOnLink(url: String, opts: PostOpts, done: (LinkResult) -> Unit) {
-        sec = "act"; o = opts; sink = LinkedHashSet(); cmLikeFails = 0; storyOnly = false
+        sec = "act"; o = opts; sink = LinkedHashSet(); cmLikeFails = 0; storyOnly = false; cmCol = false
         val res = LinkResult()
         val cm0 = StoryStore.tgCmLiked
         fun fin() {
@@ -662,7 +665,7 @@ class TagBot(private val svc: FollowService) {
 
     /** Etkileşim modulu: hashtag səhifəsindən hələ işlənməmiş ilk postu/reels-i açıb əməliyyatları edir. */
     fun actOnTag(tag: String, opts: PostOpts, seen: (String) -> Boolean, mark: (String) -> Unit, done: (LinkResult) -> Unit) {
-        sec = "act"; o = opts; sink = LinkedHashSet(); cmLikeFails = 0; storyOnly = false
+        sec = "act"; o = opts; sink = LinkedHashSet(); cmLikeFails = 0; storyOnly = false; cmCol = false
         val res = LinkResult()
         val cm0 = StoryStore.tgCmLiked
         fun fin() {
