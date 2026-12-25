@@ -101,7 +101,7 @@ class MainActivity : Activity() {
         Store.init(this)
         StoryStore.init(this)
         EngageStore.init(this)
-        Notice.init(this)
+        Limits.init(applicationContext); Notice.init(this)
         Feat.init(this)
         Requests.init(this)
         Accounts.init(this)
@@ -144,6 +144,7 @@ class MainActivity : Activity() {
         bindEngage()
         bindTabExtras()
         bindInbox()
+        bindLimits()
         bindShell()
         showTab("home")
     }
@@ -151,7 +152,7 @@ class MainActivity : Activity() {
     private val featureTitles = mapOf(
         "follow" to "Follow", "story" to "Story izlə", "like" to "Like",
         "rec" to "Qeyd", "unf" to "Unfollow", "dm" to "Mesaj", "tag" to "Hashtag", "act" to "Etkileşim",
-        "report" to "Hesabat", "settings" to "Ayarlar", "inbox" to "Bildiriş qutusu"
+        "report" to "Hesabat", "settings" to "Ayarlar", "inbox" to "Bildiriş qutusu", "limits" to "Limitlər"
     )
 
     private fun applyShell(t: String) {
@@ -160,14 +161,16 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.secReport).visibility = if (t == "report") View.VISIBLE else View.GONE
         findViewById<View>(R.id.secSettings).visibility = if (t == "settings") View.VISIBLE else View.GONE
         if (::secInbox.isInitialized) secInbox.visibility = if (t == "inbox") View.VISIBLE else View.GONE
+        if (::secLimits.isInitialized) secLimits.visibility = if (t == "limits") View.VISIBLE else View.GONE
         findViewById<View>(R.id.headerHome).visibility = if (home) View.VISIBLE else View.GONE
         findViewById<View>(R.id.secBar).visibility = if (home) View.GONE else View.VISIBLE
         findViewById<TextView>(R.id.tvBarTitle).text = featureTitles[t] ?: ""
-        val sel = when (t) { "report" -> "rep"; "settings" -> "set"; "inbox" -> "inb"; else -> "home" }
+        val sel = when (t) { "report" -> "rep"; "settings" -> "set"; "inbox" -> "inb"; "limits" -> "lim"; else -> "home" }
         for ((k, ids) in listOf(
             "home" to (R.id.navHomeIc to R.id.navHomeTx),
             "rep" to (R.id.navRepIc to R.id.navRepTx),
             "inb" to (R.id.navInbIc to R.id.navInbTx),
+            "lim" to (R.id.navLimIc to R.id.navLimTx),
             "set" to (R.id.navSetIc to R.id.navSetTx)
         )) {
             val c = if (k == sel) 0xFFFF4F9A.toInt() else 0xFFB4AACF.toInt()
@@ -187,6 +190,7 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.tileSet).setOnClickListener { showTab("settings") }
         findViewById<View>(R.id.navHome).setOnClickListener { showTab("home") }
         findViewById<View>(R.id.navRep).setOnClickListener { showTab("report") }
+        findViewById<View>(R.id.navLim).setOnClickListener { showTab("limits"); limitsUi?.refresh(true) }
         findViewById<View>(R.id.navInb).setOnClickListener { Notice.markAllRead(); showTab("inbox"); inboxUi?.refresh(true) }
         findViewById<View>(R.id.navSet).setOnClickListener { showTab("settings") }
         findViewById<View>(R.id.navAbout).setOnClickListener {
@@ -233,6 +237,8 @@ class MainActivity : Activity() {
     private lateinit var secTag: LinearLayout
     private lateinit var secEng: LinearLayout
     private lateinit var secInbox: LinearLayout
+    private lateinit var secLimits: LinearLayout
+    private var limitsUi: LimitsUi? = null
     private var inboxUi: InboxUi? = null
     private var engUi: EngageUi? = null
     private lateinit var tvTgStatus: TextView
@@ -407,7 +413,19 @@ class MainActivity : Activity() {
         inboxUi?.build()
     }
 
+    private fun bindLimits() {
+        val rep = findViewById<View>(R.id.secReport)
+        val parent = rep.parent as ViewGroup
+        secLimits = LinearLayout(this)
+        secLimits.orientation = LinearLayout.VERTICAL
+        secLimits.visibility = View.GONE
+        parent.addView(secLimits, parent.indexOfChild(rep) + 1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        limitsUi = LimitsUi(this, secLimits)
+        limitsUi?.build()
+    }
+
     private fun updateInboxBadge() {
+        if (::secLimits.isInitialized && secLimits.visibility == View.VISIBLE) limitsUi?.refresh()
         val n = Notice.unread()
         val b = findViewById<TextView>(R.id.navInbBadge)
         if (n > 0) { b.text = if (n > 99) "99+" else n.toString(); b.visibility = View.VISIBLE } else b.visibility = View.GONE

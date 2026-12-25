@@ -114,6 +114,10 @@ class UnfollowBot(private val svc: FollowService) {
         val root = svc.rootInActiveWindow
         if (root == null) { later(2000) { loop(scrolls, stall) }; return }
         if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
+        if (Limits.full("unfollow")) {
+            Limits.report("unfollow")
+            svc.finish("Unfollow limiti doldu (${StoryStore.ufDone} çıxarıldı), ${Limits.leftText("unfollow")} sonra davam edə bilər"); return
+        }
         if (StoryStore.ufCount > 0 && StoryStore.ufDone >= StoryStore.ufCount) {
             svc.finish("Bitdi: ${StoryStore.ufDone} hesab takibdən çıxarıldı"); return
         }
@@ -209,6 +213,7 @@ class UnfollowBot(private val svc: FollowService) {
             Screen.ordered(root).none { Screen.norm(it.contentDescription) == "see shared activity" }
         if (changed || (fromMenu && sheetGone)) {
             StoryStore.ufDone++
+            Limits.hit("unfollow")
             StoryStore.version++
             log("unfollow oldu: $who (${StoryStore.ufDone})")
             if (StoryStore.ufDone == 1) dumpAs(root, "unf-after")

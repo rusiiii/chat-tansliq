@@ -214,16 +214,17 @@ class BrowseBot(private val svc: FollowService) {
         if (root == null || !st.inViewer(root)) { exitStories(0); return }
         if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
         storiesTotal++
+        Limits.hit("swatch")
         val blocked = blockedTop(root)
         val wait = rnd(cfg.frameMin.coerceAtLeast(1), cfg.frameMax.coerceAtLeast(1)) * 1000L
-        val wantLike = cfg.like && !blocked && Math.random() * 100 < cfg.prob
+        val wantLike = cfg.like && !blocked && !Limits.full("slike") && Math.random() * 100 < cfg.prob
         status("Gəzinti: stori ${viewed + 1}/$framesLeft")
         later(wait / 2) {
             if (wantLike) {
                 val r2 = svc.rootInActiveWindow
                 if (r2 != null) {
                     val (heart, already) = st.findHeart(r2)
-                    if (heart != null && !already) { svc.tapAt(heart); likedTotal++; log("stori bəyənildi") }
+                    if (heart != null && !already) { svc.tapAt(heart); likedTotal++; Limits.hit("slike"); log("stori bəyənildi") }
                 }
             }
             later(wait - wait / 2) {
@@ -283,13 +284,13 @@ class BrowseBot(private val svc: FollowService) {
             nextPhase(); return
         }
         if (timeUp && !more && scrolls >= 3 && likesLeft <= 0) { nextPhase(); return }
-        if (likesLeft > 0 && Math.random() * 100 < cfg.prob) {
+        if (likesLeft > 0 && !Limits.full("plike") && Math.random() * 100 < cfg.prob) {
             val heart = feedHeart(root)
             if (heart != null) {
                 val hr = Rect(); heart.getBoundsInScreen(hr)
                 val y = hr.centerY()
                 svc.tapAt(heart)
-                likesLeft--; likedTotal++
+                likesLeft--; likedTotal++; Limits.hit("plike")
                 status("Gəzinti: lentdə bəyənmə")
                 later(1800L + rnd(0, 1200)) { feedComment(y) { feedScroll(scrolls) } }
                 return

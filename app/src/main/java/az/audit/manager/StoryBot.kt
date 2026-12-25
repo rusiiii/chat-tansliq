@@ -596,10 +596,10 @@ class StoryBot(private val svc: FollowService) {
                 }
                 later(2200) {
                     if (liked()) {
-                        StoryStore.commentLikesOk++; StoryStore.version++; cmLikeFails = 0
+                        StoryStore.commentLikesOk++; Limits.hit("cmlike"); StoryStore.version++; cmLikeFails = 0
                         later(gap) { collectComments(scrolls, 0) }
                     } else later(2200) {
-                        if (liked()) { StoryStore.commentLikesOk++; StoryStore.version++; cmLikeFails = 0 }
+                        if (liked()) { StoryStore.commentLikesOk++; Limits.hit("cmlike"); StoryStore.version++; cmLikeFails = 0 }
                         else {
                             actionFail("Şərh bəyənməsi təsdiqlənmədi (@$who)", svc.rootInActiveWindow, "comment-like-fail")
                             cmLikeFails++
@@ -788,6 +788,7 @@ class StoryBot(private val svc: FollowService) {
         if (StoryStore.maxUsers > 0 && usersDone >= StoryStore.maxUsers) {
             finishRun("Seçilmiş say tamamlandı"); return
         }
+        if (limitStop()) { finishRun("${Limits.title(limitKey())} limiti doldu (Limitlər bölməsi)"); return }
         if (qIndex >= queue.size) { finishRun("Siyahı bitdi"); return }
         val name = queue[qIndex++]
         beginUser(name)
@@ -1029,6 +1030,7 @@ class StoryBot(private val svc: FollowService) {
         }
         if (liked) {
             feedLiked++
+            Limits.hit("plike")
             StoryStore.lkPostLiked++; StoryStore.lkUsers++
             StoryStore.version++
             log("post bəyənildi ($feedLiked): $key")
@@ -1138,7 +1140,7 @@ class StoryBot(private val svc: FollowService) {
     /** Bəyənilmiş postun altına (seçilibsə) şərh yazır; [y] verilərsə lentdəki həmin sətir. */
     private fun commentOnOpenPost(y: Int = -1, next: () -> Unit) {
         commentOnOpenPost0(y) {
-            if (!running() || !StoryStore.likeMode || StoryStore.eng || !StoryStore.lkCmLike || Feat.locked("cmlike")) next()
+            if (!running() || !StoryStore.likeMode || StoryStore.eng || !StoryStore.lkCmLike || Feat.locked("cmlike") || Limits.full("cmlike")) next()
             else svc.tagBot.likeCommentsHere(StoryStore.lkCmLikes, y) { later(900) { next() } }
         }
     }
@@ -1180,7 +1182,7 @@ class StoryBot(private val svc: FollowService) {
         if (root == null) { if (tries < 4) later(1500) { postLikeFind(tries + 1) } else finishLikeUser(StoryStore.FAIL, "$postNote; post açılmadı"); return }
         if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
         if (tries == 0) dumpAs(root, "post-acildi")
-        if (Feat.locked("like")) { finishLikeUser(StoryStore.SKIP, "$postNote; bəyənmə funksiyası kilidlidir"); return }
+        if (Feat.locked("like") || Limits.full("plike")) { finishLikeUser(StoryStore.SKIP, "$postNote; bəyənmə funksiyası kilidlidir və ya limiti doludur"); return }
         val (heart, liked) = postHeart(root)
         if (liked) {
             log("@$current: ilk post artıq bəyənilib")
@@ -1201,6 +1203,7 @@ class StoryBot(private val svc: FollowService) {
         val liked = root != null && postHeart(root).second
         if (liked) {
             StoryStore.lkPostLiked++
+            Limits.hit("plike")
             StoryStore.version++
             log("@$current: post bəyənildi")
             commentOnOpenPost { finishLikeUser(StoryStore.DONE, "$postNote; post bəyənildi") }; return
@@ -1289,7 +1292,7 @@ class StoryBot(private val svc: FollowService) {
         val pn = postChainName
         if (pn != null) {
             postChainName = null
-            if (StoryStore.stpOn && !Feat.locked("like")) { runPostChain(pn) { afterUser() }; return }
+            if (StoryStore.stpOn && !Feat.locked("like") && !Limits.full("plike")) { runPostChain(pn) { afterUser() }; return }
         }
         val lo = StoryStore.minDelay.coerceAtLeast(2)
         val hi = maxOf(lo, StoryStore.maxDelay)
@@ -1362,10 +1365,12 @@ class StoryBot(private val svc: FollowService) {
                 finishRun("Seçilmiş say tamamlandı")
                 return
             }
+            if (limitStop()) { exitViewer(); finishRun("${Limits.title(limitKey())} limiti doldu (Limitlər bölməsi)"); return }
             beginUser(owner ?: "(naməlum)")
         }
 
         framesUser++
+        Limits.hit("swatch")
         StoryStore.bump(current, "seen")
         if (framesRun % 5 == 0) StoryStore.save()
 
@@ -1443,12 +1448,22 @@ class StoryBot(private val svc: FollowService) {
         return Pair(heart, already)
     }
 
+    private fun limitKey() = if (StoryStore.likeMode) "plike" else "swatch"
+    /** Ana işin limiti dolubsa true (Story tabında stori izləmə, Like tabında post bəyənmə). */
+    private fun limitStop(): Boolean {
+        if (StoryStore.eng) return false
+        val k = limitKey()
+        if (!Limits.full(k)) return false
+        Limits.report(k)
+        return true
+    }
+
     private var likeAttempt = 0
     private var cmLikeFails = 0
 
     private fun likeStep(next: () -> Unit) {
         if (!running()) return
-        if (!StoryStore.doLike || likeOff || likedUser >= StoryStore.likesPer || Feat.locked("like")) { next(); return }
+        if (!StoryStore.doLike || likeOff || likedUser >= StoryStore.likesPer || Feat.locked("like") || Limits.full("slike")) { next(); return }
         val root = svc.rootInActiveWindow
         if (root == null) { next(); return }
         val (heart, already) = findHeart(root)
@@ -1501,6 +1516,7 @@ class StoryBot(private val svc: FollowService) {
         // Düymə adı dəyişməyibsə də (bəzi versiyalarda), ürək artıq yoxdursa say
         if (ok) {
             StoryStore.bump(current, "like")
+            Limits.hit("slike")
             likeFails = 0
             log("stori bəyənildi")
         } else {

@@ -140,6 +140,29 @@ class Card(private val act: Activity, parent: ViewGroup, topDp: Int = 10, bg: In
         box.addView(row, lp(4))
     }
 
+    /** İki limit xanası yan-yana (saatlıq / günlük). Boş və ya 0 = limitsiz. */
+    fun limitPair(labelA: String, labelB: String, a: Int, b: Int, setA: (Int) -> Unit, setB: (Int) -> Unit) {
+        fun col(label: String, v: Int, set: (Int) -> Unit): LinearLayout {
+            val c = LinearLayout(act)
+            c.orientation = LinearLayout.VERTICAL
+            val t = TextView(act)
+            t.text = label; t.textSize = 12f; t.setTextColor(Color.parseColor("#D0D0DC"))
+            c.addView(t, LinearLayout.LayoutParams(mp, wc))
+            val e = EditText(act)
+            e.setText(if (v > 0) v.toString() else ""); e.hint = "limitsiz"; e.isSingleLine = true
+            e.inputType = InputType.TYPE_CLASS_NUMBER
+            style(e)
+            watch(e) { s -> set(s.trim().toIntOrNull() ?: 0) }
+            c.addView(e, LinearLayout.LayoutParams(mp, dp(46)).also { it.topMargin = dp(4) })
+            return c
+        }
+        val row = LinearLayout(act)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.addView(col(labelA, a, setA), LinearLayout.LayoutParams(0, wc, 1f).also { it.marginEnd = dp(6) })
+        row.addView(col(labelB, b, setB), LinearLayout.LayoutParams(0, wc, 1f))
+        box.addView(row, lp(10))
+    }
+
     /** Seçimlər: (açar, mətn). */
     fun radio(options: List<Pair<String, String>>, current: String, set: (String) -> Unit): RadioGroup {
         val g = RadioGroup(act)

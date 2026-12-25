@@ -100,6 +100,7 @@ class SendBot(private val svc: FollowService) {
     private fun nextUser() {
         if (!running()) return
         if (StoryStore.smCount > 0 && StoryStore.smDone >= StoryStore.smCount) { finishUp(); return }
+        if (Limits.full("dm")) { Limits.report("dm"); log("mesaj limiti doldu, dayanır"); finishUp(); return }
         if (idx >= queue.size) { finishUp(); return }
         val name = queue[idx++]
         status("Mesaj: ${StoryStore.smDone}/${StoryStore.smCount} (@$name)")
@@ -376,6 +377,7 @@ class SendBot(private val svc: FollowService) {
             return
         }
         StoryStore.smDone++
+        Limits.hit("dm")
         StoryStore.smRot = StoryStore.smRot + 1
         StoryStore.smAdd(name)
         Store.version++

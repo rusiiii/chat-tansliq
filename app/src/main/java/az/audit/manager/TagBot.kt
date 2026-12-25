@@ -354,9 +354,10 @@ class TagBot(private val svc: FollowService) {
             val btn = commentBtn(rt, cur.heart, cur.reels)
             svc.commentWriter.write(btn) { ok -> log(if (ok) "şərh yazıldı" else "şərh yazılmadı"); later(1000) { collect() } }
         }
-        if (o.like && typeOk(cur) && !Feat.locked("like") && isUnliked(Screen.norm(cur.heart.contentDescription))) {
+        if (o.like && typeOk(cur) && !Feat.locked("like") && !Limits.full("plike") && isUnliked(Screen.norm(cur.heart.contentDescription))) {
             svc.tapAt(cur.heart)
             StoryStore.tgLiked++
+            Limits.hit("plike")
             later(1900) { comment() }
         } else comment()
     }
@@ -470,7 +471,7 @@ class TagBot(private val svc: FollowService) {
             var idle = 0
             var stepRef: () -> Unit = {}
             fun likeOne(root: AccessibilityNodeInfo): Boolean {
-                if (!o.cmLike || (!cmCol && liked >= o.cmLikes) || cmLikeFails >= 4 || Feat.locked("cmlike")) return false
+                if (!o.cmLike || (!cmCol && liked >= o.cmLikes) || cmLikeFails >= 4 || Feat.locked("cmlike") || Limits.full("cmlike")) return false
                 val avs = Screen.commentAvatars(root, hh())
                 val r = Rect()
                 // siyahının real sərhədləri (yarımçıq/tam açıq pəncərədən asılı olmadan bütün görünən sətirlər bəyənilsin)
@@ -511,7 +512,7 @@ class TagBot(private val svc: FollowService) {
                             val b = Rect(); x.getBoundsInScreen(b)
                             if (Math.abs(b.centerY() - y) < 200 && (dd.contains("unlike comment") || dd.startsWith("liked") || dd.contains("vazgeç"))) ok = true
                         }
-                        if (ok) { StoryStore.tgCmLiked++; StoryStore.version++; cmLikeFails = 0 }
+                        if (ok) { StoryStore.tgCmLiked++; Limits.hit("cmlike"); StoryStore.version++; cmLikeFails = 0 }
                         else { cmLikeFails++; if (cmLikeFails >= 4) log("ardıcıl 4 şərh bəyənməsi təsdiqlənmədi, şərh bəyənməsi dayandırıldı (Instagram limiti ola bilər)") }
                         later(rnd(800, 1800).toLong()) { stepRef() }
                     }
@@ -531,7 +532,7 @@ class TagBot(private val svc: FollowService) {
                 // siyahının sonu: yeni ad çıxmırsa (2 dəfə ardıcıl) skroll bitir
                 if (u.all.any { seenAll.add(it) }) idle = 0 else idle++
                 val needMore = (wantNames && added < o.perPost) ||
-                    (o.cmLike && (cmCol || liked < o.cmLikes) && cmLikeFails < 4 && !Feat.locked("cmlike"))
+                    (o.cmLike && (cmCol || liked < o.cmLikes) && cmLikeFails < 4 && !Feat.locked("cmlike") && !Limits.full("cmlike"))
                 if (needMore && scrolls < maxScroll && u.all.isNotEmpty() && idle < 2) {
                     scrolls++
                     scrollSheet(root)
@@ -622,8 +623,8 @@ class TagBot(private val svc: FollowService) {
                     if (rt == null) { collect(); return }
                     svc.commentWriter.write(commentBtn(rt, cur.heart, cur.reels)) { ok -> res.commented = ok; later(1000) { collect() } }
                 }
-                if (o.like && !Feat.locked("like") && isUnliked(Screen.norm(cur.heart.contentDescription))) {
-                    svc.tapAt(cur.heart); res.liked = true
+                if (o.like && !Feat.locked("like") && !Limits.full("plike") && isUnliked(Screen.norm(cur.heart.contentDescription))) {
+                    svc.tapAt(cur.heart); res.liked = true; Limits.hit("plike")
                     later(1900) { comment() }
                 } else comment()
             }

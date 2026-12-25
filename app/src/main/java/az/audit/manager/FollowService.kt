@@ -32,8 +32,13 @@ class FollowService : AccessibilityService() {
         val BLOCK = listOf(
             "try again later", "action blocked", "we limit how often",
             "temporarily blocked", "sonra yenidən cəhd", "əməliyyat bloklandı",
-            "müvəqqəti bloklan"
+            "müvəqqəti bloklan", "this action was blocked", "we restrict certain activity",
+            "to protect our community", "automated behavior", "suspicious activity",
+            "hərəkət bloklandı", "işlem engellendi", "geçici olarak engellendi", "sınırlıyoruz",
+            "daha sonra tekrar dene", "действие заблокировано", "повторите попытку позже"
         )
+        /** Ümumi nəzarətçi üçün dəqiq ifadələr ("try again later" tək başına yalnız dialoq açılanda sayılır). */
+        val BLOCK_STRONG = BLOCK.filter { it != "try again later" && it != "suspicious activity" && it != "automated behavior" && it != "daha sonra tekrar dene" && it != "повторите попытку позже" }
     }
 
     private val h = Handler(Looper.getMainLooper())
@@ -49,7 +54,7 @@ class FollowService : AccessibilityService() {
         Store.init(this)
         StoryStore.init(this)
         EngageStore.init(this)
-        Notice.init(this)
+        Limits.init(this); Notice.init(this)
         Feat.init(this)
         Requests.init(this)
         Accounts.init(this)
@@ -107,7 +112,7 @@ class FollowService : AccessibilityService() {
      * Follow bitəndə (və ya məhdudiyyətə düşəndə) əsas iş yenidən qurulub [next] çağırılır.
      */
     internal fun followGate(key: String, next: (Boolean) -> Unit) {
-        if (!StoryStore.fgOn(key) || Store.state != "running" || StoryStore.eng || Feat.locked("follow") ||
+        if (!StoryStore.fgOn(key) || Store.state != "running" || StoryStore.eng || Feat.locked("follow") || Limits.full("follow") ||
             !FollowGate.due(key) || FollowGate.size() == 0) { next(false); return }
         val name = FollowGate.take()
         if (name == null) { next(false); return }
@@ -251,6 +256,7 @@ class FollowService : AccessibilityService() {
         queue = null
         sessionDone = 0; batch = 0; failStreak = 0
         if (Feat.locked("like")) return "Bəyənmə funksiyası məhdudiyyət səbəbilə kilidlidir (qalan ${Feat.leftText("like")}). Bildiriş qutusundan aça bilərsiniz"
+        if (Limits.full("plike")) return "Post bəyənmə limiti doludur, ${Limits.leftText("plike")} sonra davam edə bilər (Limitlər bölməsi)"
         FollowGate.reset()
         StoryStore.likeMode = true
         StoryStore.lkUsers = 0; StoryStore.lkSeen = 0; StoryStore.lkStoryLiked = 0
@@ -264,6 +270,7 @@ class FollowService : AccessibilityService() {
 
     fun startStories(): String? {
         if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
+        if (Limits.full("swatch")) return "Stori izləmə limiti doludur, ${Limits.leftText("swatch")} sonra davam edə bilər (Limitlər bölməsi)"
         FollowGate.reset()
         StoryStore.likeMode = false
         queue = null
@@ -300,6 +307,40 @@ class FollowService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event != null && Recorder.active) Recorder.onEvent(this, event)
+        if (event != null) try { watchBlock(event) } catch (e: Exception) { }
+    }
+
+    private var lastBlockScan = 0L
+    private var lastIdleNotice = 0L
+
+    /**
+     * Ümumi nəzarətçi: Instagram məhdudiyyət mesajı (dialoq, snackbar, toast) göstərəndə hansı addımda olmağından asılı
+     * olmayaraq tutur. İş gedirsə funksiya kilidlənir, iş getmirsə yalnız Bildiriş qutusuna yazılır.
+     */
+    private fun watchBlock(e: AccessibilityEvent) {
+        val t = e.eventType
+        val now = System.currentTimeMillis()
+        val running = Store.state == "running"
+        var hit = false
+        // toast / bildiriş mətni və ya pəncərə başlığı (event.text)
+        val et = e.text?.joinToString(" ")?.lowercase(Locale.ROOT) ?: ""
+        if (et.isNotEmpty()) {
+            val dialog = t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || t == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
+            if ((if (dialog) BLOCK else BLOCK_STRONG).any { et.contains(it) }) hit = true
+        }
+        if (!hit && (t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || (running && t == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)) &&
+            now - lastBlockScan > 1200L) {
+            lastBlockScan = now
+            val root = rootInActiveWindow
+            if (root != null) hit = containsAny(root, if (t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) BLOCK else BLOCK_STRONG)
+        }
+        if (!hit) return
+        if (running) {
+            h.post { safetyStop() }
+        } else if (now - lastIdleNotice > 300_000L) {
+            lastIdleNotice = now
+            Notice.add("blok", "Instagram məhdudiyyət mesajı göstərdi (proqram o anda işləmirdi). Bir neçə saat gözləyin.", "Instagram")
+        }
     }
     override fun onInterrupt() {}
 
@@ -913,6 +954,10 @@ class FollowService : AccessibilityService() {
         if (Store.dailyLimit > 0 && Store.dailyCount() >= Store.dailyLimit) {
             finish("Gündəlik limit doldu"); return
         }
+        if (Limits.full("follow")) {
+            Limits.report("follow")
+            finish("Follow limiti doldu, ${Limits.leftText("follow")} sonra davam edə bilər (Limitlər bölməsi)"); return
+        }
         val q = queue
         val idx = if (q != null) {
             Store.profiles.indexOfFirst { it.status == Store.PENDING && it.name in q }
@@ -1176,6 +1221,7 @@ class FollowService : AccessibilityService() {
         curPriv = ""
         Store.current = null
         if (status != Store.SKIP) sessionDone++
+        if (status == Store.OK) Limits.hit("follow")
         if (status == Store.FAIL) failStreak++ else if (status == Store.OK) failStreak = 0
         if (failStreak >= 5) {
             pause()
@@ -1230,7 +1276,13 @@ class FollowService : AccessibilityService() {
      * Instagram məhdudiyyət göstərəndə: yalnız səbəb olan funksiya (follow, şərh, şərh bəyənmə...) kilidlənir
      * və qalan işlər davam edir. Əsas iş özü məhdudiyyətə düşübsə (məs. Like tabında bəyənmə) hər şey dayanır.
      */
+    private var lastSafety = 0L
+
     internal fun safetyStop() {
+        val nowMs = System.currentTimeMillis()
+        // eyni mesaj üçün bir neçə yoxlama eyni anda çağırsa təkrar işləməsin
+        if (nowMs - lastSafety < 8_000L) return
+        lastSafety = nowMs
         var f = Feat.recent()
         val sec = Notice.section()
         val inGate = softAbort != null
