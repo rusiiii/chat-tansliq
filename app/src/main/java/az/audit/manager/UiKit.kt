@@ -140,6 +140,17 @@ class Card(private val act: Activity, parent: ViewGroup, topDp: Int = 10, bg: In
         box.addView(row, lp(4))
     }
 
+    /** Bir limit xanası (boş və ya 0 = limitsiz). */
+    fun limitOne(label: String, v: Int, set: (Int) -> Unit) {
+        text(label, 12f, "#D0D0DC", top = 10)
+        val e = EditText(act)
+        e.setText(if (v > 0) v.toString() else ""); e.hint = "limitsiz"; e.isSingleLine = true
+        e.inputType = InputType.TYPE_CLASS_NUMBER
+        style(e)
+        watch(e) { s -> set(s.trim().toIntOrNull() ?: 0) }
+        box.addView(e, LinearLayout.LayoutParams(mp, dp(46)).also { it.topMargin = dp(4) })
+    }
+
     /** İki limit xanası yan-yana (saatlıq / günlük). Boş və ya 0 = limitsiz. */
     fun limitPair(labelA: String, labelB: String, a: Int, b: Int, setA: (Int) -> Unit, setB: (Int) -> Unit) {
         fun col(label: String, v: Int, set: (Int) -> Unit): LinearLayout {

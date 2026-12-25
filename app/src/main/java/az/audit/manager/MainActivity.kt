@@ -1336,6 +1336,7 @@ class MainActivity : Activity() {
             "FOLLOW\nUğurlu: ${Store.okCount}, uğursuz: ${Store.failCount}, bu gün: ${Store.dailyCount()}\n\n" +
             "STORİ\nİstifadəçi: ${StoryStore.users}, baxılan: ${StoryStore.seenTotal}, bəyənmə: ${StoryStore.likedTotal}, şərh: ${StoryStore.commentedTotal}\n\n" +
             "LIKE\nİstifadəçi: ${StoryStore.lkUsers}, post bəyənmə: ${StoryStore.lkPostLiked}, stori bəyənmə: ${StoryStore.lkStoryLiked}/${StoryStore.lkSeen}, problem: ${StoryStore.lkFails}\n\n" +
+            "LİMİTLƏR\n${Limits.summary()}\n\n" +
             "HASHTAG\nPost: ${StoryStore.tgPosts}, bəyənmə: ${StoryStore.tgLiked}, şərh: ${StoryStore.cmDone}, şərh bəyənmə: ${StoryStore.tgCmLiked}, " +
             "toplanan ad: ${StoryStore.tgNames}, storisiz keçilən: ${StoryStore.tgNoStory}, sahib stori: ${StoryStore.tgStories}, adamla iş: ${StoryStore.tgPeopleDone}\n\n" +
             "UNFOLLOW\nÇıxarılan: ${StoryStore.ufDone}, problem: ${StoryStore.ufFail}\n\n" +

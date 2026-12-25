@@ -72,7 +72,7 @@ class InboxUi(private val act: MainActivity, private val root: LinearLayout) {
         tv(ib, "Bildirişlər (${items.size})", 13f, "#B79CFF", true, 0)
         if (items.isEmpty()) tv(ib, "Hələ bildiriş yoxdur.", 12f, "#8A8A99")
         for (i in items.take(80)) {
-            val col = when (i.level) { "blok" -> "#FF6B8A"; "xəta" -> "#FFB86B"; else -> "#9AD7FF" }
+            val col = when (i.level) { "blok" -> "#FF6B8A"; "limit" -> "#FFD36B"; "xəta" -> "#FFB86B"; else -> "#9AD7FF" }
             val head = (if (i.read) "" else "● ") + "${fmt(i.ts)} · ${i.section}"
             tv(ib, head, 11f, col, !i.read, 12)
             tv(ib, i.text, 13f, if (i.read) "#B4AACF" else "#FFFFFF", false, 2)

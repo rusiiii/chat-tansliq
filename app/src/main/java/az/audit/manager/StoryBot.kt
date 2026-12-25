@@ -788,7 +788,7 @@ class StoryBot(private val svc: FollowService) {
         if (StoryStore.maxUsers > 0 && usersDone >= StoryStore.maxUsers) {
             finishRun("Seçilmiş say tamamlandı"); return
         }
-        if (limitStop()) { finishRun("${Limits.title(limitKey())} limiti doldu (Limitlər bölməsi)"); return }
+        if (limitStop()) { finishRun(Limits.msg(limitKey())); return }
         if (qIndex >= queue.size) { finishRun("Siyahı bitdi"); return }
         val name = queue[qIndex++]
         beginUser(name)
@@ -1146,7 +1146,7 @@ class StoryBot(private val svc: FollowService) {
     }
 
     private fun commentOnOpenPost0(y: Int = -1, next: () -> Unit) {
-        if (!running() || !StoryStore.commentPosts || StoryStore.cmList().isEmpty() || Feat.locked("comment")) { next(); return }
+        if (!running() || !StoryStore.commentPosts || StoryStore.cmList().isEmpty() || Feat.locked("comment") || Limits.full("comment")) { next(); return }
         val root = svc.rootInActiveWindow
         if (root == null) { next(); return }
         val r = Rect()
@@ -1270,7 +1270,7 @@ class StoryBot(private val svc: FollowService) {
         val sMis = mismatch; val sEmpty = emptyFrames; val sLF = likeFails; val sLO = likeOff
         val sPhrase = lastPhrase; val sRes = resumer; val sFails = StoryStore.actionFails
         val sConf = confirmTries; val sRing = ringTaps
-        val cmOk = StoryStore.stpComment && StoryStore.cmList().isNotEmpty() && !Feat.locked("comment")
+        val cmOk = StoryStore.stpComment && StoryStore.cmList().isNotEmpty() && !Feat.locked("comment") && !Limits.full("comment")
         log("1-ci post: @$name (foto=${StoryStore.stpPhoto} video=${StoryStore.stpVideo} reels=${StoryStore.stpReel} şərh=$cmOk)")
         engageUser(name, false, StoryStore.stpPhoto, StoryStore.stpVideo, StoryStore.stpReel, false, 0, comment = cmOk) {
             queue = sQueue; inQueue.clear(); inQueue.addAll(sIn); seenAll.clear(); seenAll.addAll(sSeen)
@@ -1365,7 +1365,7 @@ class StoryBot(private val svc: FollowService) {
                 finishRun("Seçilmiş say tamamlandı")
                 return
             }
-            if (limitStop()) { exitViewer(); finishRun("${Limits.title(limitKey())} limiti doldu (Limitlər bölməsi)"); return }
+            if (limitStop()) { exitViewer(); finishRun(Limits.msg(limitKey())); return }
             beginUser(owner ?: "(naməlum)")
         }
 
@@ -1531,7 +1531,7 @@ class StoryBot(private val svc: FollowService) {
     private fun commentStep(next: () -> Unit) {
         if (!running()) return
         val phrases = StoryStore.phrases()
-        if (!StoryStore.doComment || phrases.isEmpty() || Feat.locked("comment") ||
+        if (!StoryStore.doComment || phrases.isEmpty() || Feat.locked("comment") || Limits.full("comment") ||
             commentedUser >= StoryStore.commentsPer || commentsRun >= StoryStore.maxCommentsRun
         ) { next(); return }
         val root = svc.rootInActiveWindow
@@ -1671,6 +1671,7 @@ class StoryBot(private val svc: FollowService) {
         val root = svc.rootInActiveWindow
         commentedUser++
         commentsRun++
+        Limits.hit("comment")
         StoryStore.bump(current, "comment")
         log("şərh göndərildi: $phrase")
         if (root != null && svc.imeVisible()) closeKeyboard()

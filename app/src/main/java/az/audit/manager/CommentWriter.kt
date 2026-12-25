@@ -74,6 +74,7 @@ class CommentWriter(private val svc: FollowService) {
     /** Verilmiş düyməyə basıb şərh yazır. [cb](true) = göndərildi. Pəncərə sonda bağlanır. */
     fun write(btn: AccessibilityNodeInfo?, cb: (Boolean) -> Unit) {
         if (Feat.locked("comment")) { log("şərh funksiyası kilidlidir (${Feat.leftText("comment")}), keçildi"); cb(false); return }
+        if (Limits.full("comment")) { Limits.report("comment"); log("şərh limiti dolub (${Limits.reason("comment")}), keçildi"); cb(false); return }
         val t = StoryStore.cmNext()
         if (t == null) { log("şablon yoxdur"); cb(false); return }
         if (btn == null) { log("şərh düyməsi tapılmadı"); StoryStore.cmFail++; cb(false); return }
@@ -86,7 +87,7 @@ class CommentWriter(private val svc: FollowService) {
     private fun end(ok: Boolean) {
         val c = cbDone ?: return
         cbDone = null
-        if (ok) StoryStore.cmDone++ else StoryStore.cmFail++
+        if (ok) { StoryStore.cmDone++; Limits.hit("comment") } else StoryStore.cmFail++
         StoryStore.version++
         c(ok)
     }

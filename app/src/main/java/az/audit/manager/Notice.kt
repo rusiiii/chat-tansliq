@@ -48,7 +48,7 @@ object Notice {
         else -> "Follow"
     }
 
-    /** level: "blok" (Instagram məhdudiyyəti), "xəta" (problem), "info". */
+    /** level: "blok" (Instagram məhdudiyyəti), "limit" (öz limitimiz doldu), "xəta" (problem), "info". */
     @Synchronized fun add(level: String, text: String, sec: String = section()) {
         val now = System.currentTimeMillis()
         // eyni mətn 60 saniyə ərzində təkrar yazılmır
@@ -57,7 +57,8 @@ object Notice {
         while (items.size > 200) items.removeAt(items.size - 1)
         save()
         version++
-        if (level == "blok") appCtx?.let { Notifier.alert(it, "$sec: $text") }
+        if (level == "blok") appCtx?.let { Notifier.alert(it, "$sec: $text", strong = true) }
+        else if (level == "limit") appCtx?.let { Notifier.alert(it, "$sec: $text", strong = false) }
     }
 
     @Synchronized fun list(): List<Item> = ArrayList(items)

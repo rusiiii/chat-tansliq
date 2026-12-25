@@ -116,7 +116,7 @@ class UnfollowBot(private val svc: FollowService) {
         if (svc.containsAny(root, FollowService.BLOCK)) { svc.safetyStop(); return }
         if (Limits.full("unfollow")) {
             Limits.report("unfollow")
-            svc.finish("Unfollow limiti doldu (${StoryStore.ufDone} çıxarıldı), ${Limits.leftText("unfollow")} sonra davam edə bilər"); return
+            svc.finish("${Limits.msg("unfollow")} (${StoryStore.ufDone} çıxarıldı)"); return
         }
         if (StoryStore.ufCount > 0 && StoryStore.ufDone >= StoryStore.ufCount) {
             svc.finish("Bitdi: ${StoryStore.ufDone} hesab takibdən çıxarıldı"); return

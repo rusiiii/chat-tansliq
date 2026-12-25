@@ -256,7 +256,7 @@ class FollowService : AccessibilityService() {
         queue = null
         sessionDone = 0; batch = 0; failStreak = 0
         if (Feat.locked("like")) return "Bəyənmə funksiyası məhdudiyyət səbəbilə kilidlidir (qalan ${Feat.leftText("like")}). Bildiriş qutusundan aça bilərsiniz"
-        if (Limits.full("plike")) return "Post bəyənmə limiti doludur, ${Limits.leftText("plike")} sonra davam edə bilər (Limitlər bölməsi)"
+        if (Limits.full("plike")) return Limits.msg("plike")
         FollowGate.reset()
         StoryStore.likeMode = true
         StoryStore.lkUsers = 0; StoryStore.lkSeen = 0; StoryStore.lkStoryLiked = 0
@@ -270,7 +270,7 @@ class FollowService : AccessibilityService() {
 
     fun startStories(): String? {
         if (Store.state != "idle") return "Əvvəlcə STOP basın, sonra yenidən başladın"
-        if (Limits.full("swatch")) return "Stori izləmə limiti doludur, ${Limits.leftText("swatch")} sonra davam edə bilər (Limitlər bölməsi)"
+        if (Limits.full("swatch")) return Limits.msg("swatch")
         FollowGate.reset()
         StoryStore.likeMode = false
         queue = null
@@ -956,7 +956,7 @@ class FollowService : AccessibilityService() {
         }
         if (Limits.full("follow")) {
             Limits.report("follow")
-            finish("Follow limiti doldu, ${Limits.leftText("follow")} sonra davam edə bilər (Limitlər bölməsi)"); return
+            finish(Limits.msg("follow")); return
         }
         val q = queue
         val idx = if (q != null) {

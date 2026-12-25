@@ -76,26 +76,47 @@ object Notifier {
 
     /** Məhdudiyyət/problem olanda ayrıca (səsli) bildiriş: proqramı açmadan xəbər olsun. */
     @Suppress("DEPRECATION")
-    fun alert(ctx: Context, text: String) {
+    fun alert(ctx: Context, text: String, strong: Boolean = false) {
+        if (strong) shake(ctx)
         try {
             val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val chId = if (strong) "auditoriya_alert_v2" else "auditoriya_alert"
             if (Build.VERSION.SDK_INT >= 26) {
-                nm.createNotificationChannel(NotificationChannel("auditoriya_alert", "Xəbərdarlıqlar", NotificationManager.IMPORTANCE_DEFAULT))
+                val ch = NotificationChannel(chId, if (strong) "Məhdudiyyət (səs + titrəmə)" else "Xəbərdarlıqlar",
+                    if (strong) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT)
+                if (strong) { ch.enableVibration(true); ch.vibrationPattern = longArrayOf(0, 600, 300, 600, 300, 900) }
+                nm.createNotificationChannel(ch)
             }
             val open = PendingIntent.getActivity(
                 ctx, 5, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
-            val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, "auditoriya_alert") else Notification.Builder(ctx)
+            val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, chId) else Notification.Builder(ctx)
             b.setSmallIcon(R.drawable.ic_group)
-                .setContentTitle("Auditoriya İdarəsi · Bildiriş")
+                .setContentTitle(if (strong) "Auditoriya İdarəsi · MƏHDUDİYYƏT" else "Auditoriya İdarəsi · Bildiriş")
                 .setContentText(text)
                 .setStyle(Notification.BigTextStyle().bigText(text))
                 .setAutoCancel(true)
                 .setContentIntent(open)
-            nm.notify(4712, b.build())
+            nm.notify(if (strong) 4712 else 4713, b.build())
         } catch (e: Exception) {
         }
+    }
+
+    /** Məhdudiyyət gələndə dərhal: telefon titrəsin və səs çalınsın (bildiriş səssiz olsa belə). */
+    @Suppress("DEPRECATION")
+    private fun shake(ctx: Context) {
+        try {
+            val v = ctx.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator
+            val pat = longArrayOf(0, 600, 300, 600, 300, 900)
+            if (Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createWaveform(pat, -1)) else v.vibrate(pat, -1)
+        } catch (e: Exception) { }
+        try {
+            val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+            val rt = android.media.RingtoneManager.getRingtone(ctx, uri)
+            rt?.play()
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ try { rt?.stop() } catch (e: Exception) { } }, 4000L)
+        } catch (e: Exception) { }
     }
 }
 
