@@ -101,6 +101,7 @@ class MainActivity : Activity() {
         Store.init(this)
         StoryStore.init(this)
         EngageStore.init(this)
+        ListStore.init(applicationContext)
         Limits.init(applicationContext); Notice.init(this)
         Feat.init(this)
         Requests.init(this)
@@ -151,7 +152,7 @@ class MainActivity : Activity() {
 
     private val featureTitles = mapOf(
         "follow" to "Follow", "story" to "Story izlə", "like" to "Like",
-        "rec" to "Qeyd", "unf" to "Unfollow", "dm" to "Mesaj", "tag" to "Hashtag", "act" to "Etkileşim",
+        "rec" to "Qeyd", "unf" to "Unfollow", "dm" to "Mesaj", "tag" to "Hashtag", "act" to "Etkileşim", "list" to "Siyahı",
         "report" to "Hesabat", "settings" to "Ayarlar", "inbox" to "Bildiriş qutusu", "limits" to "Limitlər"
     )
 
@@ -223,6 +224,8 @@ class MainActivity : Activity() {
         secDm.visibility = if (t == "dm") View.VISIBLE else View.GONE
         if (::secTag.isInitialized) secTag.visibility = if (t == "tag") View.VISIBLE else View.GONE
         if (::secEng.isInitialized) secEng.visibility = if (t == "act") View.VISIBLE else View.GONE
+        if (::secList.isInitialized) secList.visibility = if (t == "list") View.VISIBLE else View.GONE
+        if (t == "list") listUi?.renderTable()
         tabDm.setBackgroundResource(if (t == "dm") R.drawable.bg_purple else R.drawable.bg_card)
         tabUnf.setBackgroundResource(if (t == "unf") R.drawable.bg_purple else R.drawable.bg_card)
         tabRec.setBackgroundResource(if (t == "rec") R.drawable.bg_purple else R.drawable.bg_card)
@@ -236,6 +239,8 @@ class MainActivity : Activity() {
 
     private lateinit var secTag: LinearLayout
     private lateinit var secEng: LinearLayout
+    private lateinit var secList: LinearLayout
+    private var listUi: ListUi? = null
     private lateinit var secInbox: LinearLayout
     private lateinit var secLimits: LinearLayout
     private var limitsUi: LimitsUi? = null
@@ -460,7 +465,24 @@ class MainActivity : Activity() {
         ch.setBackgroundResource(R.drawable.bg_chev); ch.setPadding(dp(4), dp(4), dp(4), dp(4)); ch.setImageResource(R.drawable.ic_chev)
         tile.addView(ch, LinearLayout.LayoutParams(dp(24), dp(24)))
         newRow.addView(tile, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.setMargins(dp(5), dp(5), dp(5), dp(5)) })
-        newRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        val tile2 = LinearLayout(this)
+        tile2.orientation = LinearLayout.HORIZONTAL
+        tile2.gravity = android.view.Gravity.CENTER_VERTICAL
+        tile2.setBackgroundResource(R.drawable.bg_tile)
+        tile2.isClickable = true; tile2.isFocusable = true
+        tile2.minimumHeight = dp(92)
+        tile2.setPadding(dp(12), dp(12), dp(12), dp(12))
+        val ic2 = ImageView(this)
+        ic2.setBackgroundResource(R.drawable.g_orange); ic2.setPadding(dp(12), dp(12), dp(12), dp(12)); ic2.setImageResource(R.drawable.ic_robot)
+        tile2.addView(ic2, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val tx2 = LinearLayout(this)
+        tx2.orientation = LinearLayout.VERTICAL
+        val u1 = TextView(this); u1.text = "Siyahı"; u1.setTextColor(Color.WHITE); u1.textSize = 16f; u1.setTypeface(u1.typeface, android.graphics.Typeface.BOLD)
+        val u2 = TextView(this); u2.text = "ad bazası"; u2.setTextColor(Color.parseColor("#B4AACF")); u2.textSize = 11f
+        tx2.addView(u1); tx2.addView(u2)
+        tile2.addView(tx2, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.marginStart = dp(10) })
+        newRow.addView(tile2, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.setMargins(dp(5), dp(5), dp(5), dp(5)) })
+        tile2.setOnClickListener { showTab("list") }
         rowHost.addView(newRow, rowHost.indexOfChild(row) + 1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         tile.setOnClickListener { showTab("act") }
 
@@ -478,6 +500,54 @@ class MainActivity : Activity() {
             onDiag = { exportDiag("etkilesim", 13) }
         )
         engUi?.build()
+
+        secList = LinearLayout(this)
+        secList.orientation = LinearLayout.VERTICAL
+        secList.visibility = View.GONE
+        parent.addView(secList, parent.indexOfChild(secEng) + 1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        listUi = ListUi(this, secList,
+            onStart = { only -> listStart(only) },
+            onStop = { stopPressed() },
+            onPause = { service()?.pause() ?: toast("Xidmət işləmir") },
+            onResume = { service()?.resume() ?: toast("Xidmət işləmir") },
+            onDiag = { exportDiag("siyahi", 14) },
+            onCsv = {
+                val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                i.addCategory(Intent.CATEGORY_OPENABLE)
+                i.type = "text/csv"
+                i.putExtra(Intent.EXTRA_TITLE, "siyahi_${stamp()}.csv")
+                startActivityForResult(i, 15)
+            }
+        )
+        listUi?.build()
+    }
+
+    private fun listStart(only: Boolean) {
+        if (!accessibilityOn()) {
+            toast("Əvvəlcə Giriş xidmətini aktiv edin")
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        val s = service()
+        if (s == null) { toast("Xidmət hələ qoşulmayıb, bir neçə saniyə sonra yenidən basın"); return }
+        if (Store.state == "paused" && Store.mode == "act") { s.resume(); return }
+        if (Store.state != "idle") { toast("Artıq işləyir. Əvvəlcə STOP basın"); return }
+        val risky = !only && (ListStore.aMsg || ListStore.aComment)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Başlasın?")
+            .setMessage(
+                (if (only) "Hashtag və linklərdən ad toplanacaq." else "Yandırdığınız əməliyyatlar siyahıdakı adamlarla ardıcıllıqla ediləcək.") +
+                    (if (risky) "\n\nDiqqət: mesaj və/və ya şərh yazma yandırılıb — bunlar ən təhlükəli əməliyyatlardır, limitləri kiçik saxlayın." else "") +
+                    "\n\nTelefon açıq qalmalı və Instagram ana ekranda olmalıdır."
+            )
+            .setNegativeButton("Ləğv et", null)
+            .setPositiveButton("Başla") { _, _ ->
+                service()?.withAccount {
+                    val err = service()?.listBot?.start(only)
+                    if (err != null) toast(err)
+                }
+            }
+            .show()
     }
 
     private fun engStart(resume: Boolean, once: String?) {
@@ -1276,7 +1346,7 @@ class MainActivity : Activity() {
         StoryStore.save()
     }
 
-    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+    internal fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
     private fun accessibilityOn(): Boolean {
         val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
@@ -1339,6 +1409,7 @@ class MainActivity : Activity() {
             "LİMİTLƏR\n${Limits.summary()}\n\n" +
             "HASHTAG\nPost: ${StoryStore.tgPosts}, bəyənmə: ${StoryStore.tgLiked}, şərh: ${StoryStore.cmDone}, şərh bəyənmə: ${StoryStore.tgCmLiked}, " +
             "toplanan ad: ${StoryStore.tgNames}, storisiz keçilən: ${StoryStore.tgNoStory}, sahib stori: ${StoryStore.tgStories}, adamla iş: ${StoryStore.tgPeopleDone}\n\n" +
+            "SİYAHI\nAd: ${ListStore.size()}, gözləyən: ${ListStore.pendingCount(ListStore.mask())}, işlənən adam: ${ListStore.sPeople}, follow: ${ListStore.sFol}, stori: ${ListStore.sSt}, post: ${ListStore.sPost}, mesaj: ${ListStore.sMsg}, şərh: ${ListStore.sCm}, toplanan: ${ListStore.sCollected}\n\n" +
             "UNFOLLOW\nÇıxarılan: ${StoryStore.ufDone}, problem: ${StoryStore.ufFail}\n\n" +
             "MESAJ GÖNDƏR\nGöndərilən: ${StoryStore.smDone}, keçilən: ${StoryStore.smSkip}, problem: ${StoryStore.smFail}, ümumi yazılan: ${StoryStore.smSentCount()}\n\n" +
             "MESAJ SİL\nSilinən: ${StoryStore.dmDone}, qorunan: ${StoryStore.dmSkip}, problem: ${StoryStore.dmFail}\n\n" +
@@ -1361,6 +1432,7 @@ class MainActivity : Activity() {
 
         // like
         engUi?.refresh()
+        listUi?.refresh()
         updateInboxBadge()
         if (::tvTgStatus.isInitialized) {
             tvTgStatus.text = if (Store.mode == "tag" || Store.state == "idle") st else "Başqa bölmə işləyir"
@@ -1466,6 +1538,20 @@ class MainActivity : Activity() {
                         "açıq=${Store.allowOpen}, qapalı=${Store.allowPrivate}"
                     writeTo(uri, DiagLog.report("follow", Store.statusText, sum))
                     toast("Diaqnostika faylı saxlanıldı")
+                }
+                14 -> {
+                    val sum = "siyahı=${ListStore.size()}, gözləyən=${ListStore.pendingCount(ListStore.mask())}, işlənmiş=${ListStore.doneCount()}, " +
+                        "adam=${ListStore.sPeople}, follow=${ListStore.sFol}, stori=${ListStore.sSt}, post=${ListStore.sPost}, mesaj=${ListStore.sMsg}, şərh=${ListStore.sCm}, toplanan=${ListStore.sCollected}"
+                    writeTo(uri, DiagLog.report("list", Store.statusText, sum) +
+                        "\n\n######## ETKİLEŞİM/TOPLAMA jurnalı ########\n" + DiagLog.report("act", "", "") +
+                        "\n\n######## STORİ bölməsinin jurnalı ########\n" + DiagLog.report("story", "", "") +
+                        "\n\n######## FOLLOW jurnalı ########\n" + DiagLog.report("follow", "", "") +
+                        "\n\n######## MESAJ jurnalı ########\n" + DiagLog.report("send", "", ""))
+                    toast("Diaqnostika faylı saxlanıldı")
+                }
+                15 -> {
+                    writeTo(uri, ListStore.csv(), true)
+                    toast("Siyahı ixrac edildi (Excel-də açılır)")
                 }
                 13 -> {
                     val sum = "seans=${EngageStore.sessMin} dəq, fəaliyyət=${EngageStore.sActs}, bəyənmə=${EngageStore.sLikes}, şərh=${EngageStore.sCm}, " +

@@ -36,7 +36,8 @@ class TagBot(private val svc: FollowService) {
     /** Bir postda nə ediləcək (Hashtag tabı və Etkileşim modulu eyni kodu işlədir). */
     class PostOpts(
         val like: Boolean, val comment: Boolean, val likers: Boolean, val commenters: Boolean,
-        val cmLike: Boolean, val cmLikes: Int, val perPost: Int
+        val cmLike: Boolean, val cmLikes: Int, val perPost: Int,
+        val onlyStory: Boolean = false
     )
 
     class LinkResult {
@@ -662,7 +663,7 @@ class TagBot(private val svc: FollowService) {
 
     /** Etkileşim modulu: bir post linkini açıb seçilmiş əməliyyatları edir. */
     fun actOnLink(url: String, opts: PostOpts, done: (LinkResult) -> Unit) {
-        sec = "act"; o = opts; sink = LinkedHashSet(); cmLikeFails = 0; storyOnly = false; cmCol = false
+        sec = "act"; o = opts; sink = LinkedHashSet(); cmLikeFails = 0; storyOnly = opts.onlyStory; cmCol = false
         val res = LinkResult()
         val cm0 = StoryStore.tgCmLiked
         fun fin() {
@@ -676,7 +677,7 @@ class TagBot(private val svc: FollowService) {
 
     /** Etkileşim modulu: hashtag səhifəsindən hələ işlənməmiş ilk postu/reels-i açıb əməliyyatları edir. */
     fun actOnTag(tag: String, opts: PostOpts, seen: (String) -> Boolean, mark: (String) -> Unit, done: (LinkResult) -> Unit) {
-        sec = "act"; o = opts; sink = LinkedHashSet(); cmLikeFails = 0; storyOnly = false; cmCol = false
+        sec = "act"; o = opts; sink = LinkedHashSet(); cmLikeFails = 0; storyOnly = opts.onlyStory; cmCol = false
         val res = LinkResult()
         val cm0 = StoryStore.tgCmLiked
         fun fin() {
@@ -718,6 +719,11 @@ class TagBot(private val svc: FollowService) {
 
     // ---------- postlardan sonra: sahib storiləri, adamlarla iş, follow, mesaj ----------
     private fun afterPosts() {
+        val feed = when (origin) { "tag" -> ListStore.feedTag; "story" -> ListStore.feedStory; "like" -> ListStore.feedLike; else -> false }
+        if (feed && people.isNotEmpty()) {
+            val n = ListStore.add(people, "tab: " + (when (origin) { "tag" -> "hashtag"; "story" -> "stori-hashtag"; else -> "like-hashtag" }) + " (" + items.take(3).joinToString(",") + ")")
+            log("siyahıya atıldı: +$n yeni ad (siyahı ${ListStore.size()})")
+        }
         log("postlar bitdi: post=${StoryStore.tgPosts} bəyənmə=${StoryStore.tgLiked} şərh bəyənmə=${StoryStore.tgCmLiked} adam=${people.size} sahib=${owners.size}")
         ownerStories(0, if (c.story) owners.toList() else emptyList())
     }

@@ -331,6 +331,7 @@ class EngageBot(private val svc: FollowService) {
         val lk = (if (r.liked) 1 else 0) + r.cmLiked
         EngageStore.sLikes += lk; EngageStore.tsAdd("tsLike", lk)
         if (r.commented) { EngageStore.sCm++; EngageStore.tsAdd("tsCm") }
+        if (ListStore.feedAct && r.names.isNotEmpty()) ListStore.add(r.names, "tab: etkileşim $kind")
         if (EngageStore.ppOn && r.names.isNotEmpty()) EngageStore.poolAdd(r.names)
         if (EngageStore.ppFollow && r.names.isNotEmpty()) EngageStore.folAdd(r.names)
         val o = r.owner
@@ -366,6 +367,7 @@ class EngageBot(private val svc: FollowService) {
             EngageStore.hvLast = now()
             val all = ArrayList<String>(); all.addAll(r.viewers); all.addAll(r.dm)
             val before = EngageStore.poolSize()
+            if (ListStore.feedViewers && all.isNotEmpty()) ListStore.add(all, "tab: baxanlar/mesajlar")
             EngageStore.poolAdd(all)
             if (EngageStore.hvFollow) EngageStore.folAdd(all)
             log("mənbə bitdi: baxanlar=${r.viewers.size} mesaj=${r.dm.size} növbəyə yeni=${EngageStore.poolSize() - before} ${r.note}")

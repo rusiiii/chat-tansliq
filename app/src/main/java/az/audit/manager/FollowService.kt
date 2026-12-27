@@ -54,6 +54,7 @@ class FollowService : AccessibilityService() {
         Store.init(this)
         StoryStore.init(this)
         EngageStore.init(this)
+        ListStore.init(this)
         Limits.init(this); Notice.init(this)
         Feat.init(this)
         Requests.init(this)
@@ -82,6 +83,7 @@ class FollowService : AccessibilityService() {
     val tagBot: TagBot by lazy { TagBot(this) }
     val harvestBot: HarvestBot by lazy { HarvestBot(this) }
     private var engRef: EngageBot? = null
+    val listBot: ListBot by lazy { ListBot(this) }
     val engageBot: EngageBot get() = engRef ?: EngageBot(this).also { engRef = it }
 
     /** Verilmiş adları Follow mühərriki ilə follow edir (Hashtag/Lokasiya tabından keçid). */
@@ -406,6 +408,7 @@ class FollowService : AccessibilityService() {
         afterFinish = null
         softAbort = null
         engRef?.halt()
+        listBot.halt()
         StoryStore.likeMode = false
         sendCb = null; StoryStore.smActive = false; StoryStore.eng = false
         h.removeCallbacksAndMessages(null)
